@@ -109,6 +109,7 @@ export default function App() {
     setIsTourActive(false);
     setIsTourPaused(false);
     setTourProgress(0);
+    setDockCollapsed(false);
     clearFallbackTimer();
     soundEngine.stopVoiceover();
   }, [clearFallbackTimer]);
@@ -169,7 +170,6 @@ export default function App() {
       setTourStepIndex(idx);
       setTourSubtitle(step.subtitle);
       setTourProgress(0);
-      setDockCollapsed(false);
 
       // Switch 3D scene seamlessly if needed (e.g. Step 5 PLTA -> Step 6 Rumah Pintar!)
       setSceneMode(step.scene);
@@ -259,7 +259,7 @@ export default function App() {
     if (val >= 25) {
       markExplored('plta');
     }
-    if (val === 0 && prev > 0) {
+    if (val <= 2 && prev > 2) {
       playOptionalVo(INTERACTIVE_VOICEOVER_AUDIO.damClosed);
     } else if (val >= 75 && prev < 75) {
       playOptionalVo(INTERACTIVE_VOICEOVER_AUDIO.damFullOpen);
@@ -368,6 +368,7 @@ export default function App() {
     soundEngine.unlock();
     soundEngine.playClick();
     if (!isTourActive) {
+      setDockCollapsed(true);
       const startIndex = sceneMode === 'plta' ? 0 : SMARTHOME_TOUR_START_INDEX;
       startTourStep(startIndex);
     } else if (!isTourPaused) {

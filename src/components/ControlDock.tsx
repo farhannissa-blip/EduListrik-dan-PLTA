@@ -12,6 +12,7 @@ import {
   Play,
   Power,
   RotateCcw,
+  SlidersHorizontal,
   Square,
   Volume2,
   VolumeX,
@@ -106,134 +107,200 @@ export function ControlDock({
   return (
     <>
       {/* =====================================================================
-          MINIMAL TOP BAR (Zero viewport occlusion, solid rgba — no backdrop-blur)
+          TOP HEADER BAR + TOP-CENTER PLAY ANIMATION BAR
       ===================================================================== */}
-      <header className="fixed top-0 left-0 right-0 z-20 pointer-events-none px-4 py-3 md:px-6 md:py-4 flex items-center justify-between gap-3">
-        {/* Zone 1: Clean Title Wordmark */}
-        <div
-          className="pointer-events-auto flex items-center gap-3 px-3.5 py-2 rounded-xl border border-slate-700/80 shadow-lg"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.90)' }}
-        >
-          <Zap className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
-          <span className="text-sm md:text-base font-semibold tracking-tight text-slate-100 whitespace-nowrap shrink-0">
-            Lab Energi 3D
-          </span>
-          <span className="hidden lg:inline text-xs text-slate-400 whitespace-nowrap">
-            · {sceneMode === 'plta' ? 'Topik A: Asal Energi Listrik' : 'Topik C: Perubahan Energi & Teknologi'}
-          </span>
-        </div>
+      <div className="fixed top-0 left-0 right-0 z-20 pointer-events-none px-3 py-2.5 md:px-6 md:py-3.5 flex flex-col items-center gap-2">
+        <header className="w-full flex items-center justify-between gap-2 md:gap-3">
+          {/* Zone 1: Clean Title Wordmark */}
+          <div
+            className="pointer-events-auto flex items-center gap-2.5 px-3 py-2 rounded-xl border border-slate-700/80 shadow-lg"
+            style={{ backgroundColor: 'rgba(15, 23, 42, 0.90)' }}
+          >
+            <Zap className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline text-sm md:text-base font-semibold tracking-tight text-slate-100 whitespace-nowrap shrink-0">
+              Lab Energi 3D
+            </span>
+            <span className="hidden lg:inline text-xs text-slate-400 whitespace-nowrap">
+              · {sceneMode === 'plta' ? 'Topik A: Asal Energi Listrik' : 'Topik C: Perubahan Energi & Teknologi'}
+            </span>
+          </div>
 
-        {/* Zone 2: Scene Switcher Segmented Control */}
-        <div
-          className="pointer-events-auto flex items-center gap-1 p-1 rounded-xl border border-slate-700/80 shadow-lg"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.92)' }}
-          role="tablist"
-          aria-label="Pilih Scene 3D"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={sceneMode === 'plta'}
-            onClick={() => onSwitchScene('plta')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs md:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              sceneMode === 'plta'
-                ? 'bg-sky-500 text-slate-950 font-semibold'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800'
-            }`}
+          {/* Zone 2: Scene Switcher Segmented Control */}
+          <div
+            className="pointer-events-auto flex items-center gap-1 p-1 rounded-xl border border-slate-700/80 shadow-lg"
+            style={{ backgroundColor: 'rgba(15, 23, 42, 0.92)' }}
+            role="tablist"
+            aria-label="Pilih Scene 3D"
           >
-            <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>PLTA 3D</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={sceneMode === 'smarthome'}
-            onClick={() => onSwitchScene('smarthome')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs md:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              sceneMode === 'smarthome'
-                ? 'bg-amber-400 text-slate-950 font-semibold'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800'
-            }`}
-          >
-            <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Rumah Pintar 3D</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sceneMode === 'plta'}
+              onClick={() => onSwitchScene('plta')}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs md:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                sceneMode === 'plta'
+                  ? 'bg-sky-500 text-slate-950 font-semibold'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>PLTA 3D</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sceneMode === 'smarthome'}
+              onClick={() => onSwitchScene('smarthome')}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs md:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                sceneMode === 'smarthome'
+                  ? 'bg-amber-400 text-slate-950 font-semibold'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Rumah Pintar 3D</span>
+            </button>
+          </div>
 
-        {/* Zone 3: Concise Actions (Voiceover Script, Quiz, Audio) */}
-        <div
-          className="pointer-events-auto flex items-center gap-1.5 p-1 rounded-xl border border-slate-700/80 shadow-lg"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.90)' }}
-        >
-          <button
-            type="button"
-            onClick={onOpenVoiceover}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            title="Buka Naskah & Daftar Track Voiceover"
+          {/* Zone 3: Concise Actions (Voiceover Script, Quiz, Audio) */}
+          <div
+            className="pointer-events-auto flex items-center gap-1 p-1 rounded-xl border border-slate-700/80 shadow-lg"
+            style={{ backgroundColor: 'rgba(15, 23, 42, 0.90)' }}
           >
-            <FileText className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
-            <span className="hidden sm:inline">Naskah VO</span>
-          </button>
+            <button
+              type="button"
+              onClick={onOpenVoiceover}
+              className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Buka Naskah & Daftar Track Voiceover"
+            >
+              <FileText className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Naskah VO</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onOpenQuiz(sceneMode === 'plta' ? 'plta' : selectedAppliance ?? undefined)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              showQuizPrompt
-                ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                : 'bg-slate-800 text-slate-100 hover:bg-slate-700'
-            }`}
-            title="Buka Kuis Interaktif"
-          >
-            <BookOpenText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Kuis{quizScoreText ? ` (${quizScoreText})` : ''}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => onOpenQuiz(sceneMode === 'plta' ? 'plta' : selectedAppliance ?? undefined)}
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                showQuizPrompt
+                  ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                  : 'bg-slate-800 text-slate-100 hover:bg-slate-700'
+              }`}
+              title="Buka Kuis Interaktif"
+            >
+              <BookOpenText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Kuis{quizScoreText ? ` (${quizScoreText})` : ''}</span>
+            </button>
 
+            <button
+              type="button"
+              onClick={onToggleMute}
+              aria-label={muted ? 'Nyalakan Suara' : 'Matikan Suara'}
+              className="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"
+              title={muted ? 'Suara Mati' : 'Suara Aktif'}
+            >
+              {muted ? <VolumeX className="w-4 h-4 text-slate-400" /> : <Volume2 className="w-4 h-4 text-sky-400" />}
+            </button>
+          </div>
+        </header>
+
+        {/* Prominent Top-Center Auto-Animation Play Button / Active Tour Bar */}
+        {!isTourActive || !currentTourStep ? (
           <button
             type="button"
-            onClick={onToggleMute}
-            aria-label={muted ? 'Nyalakan Suara' : 'Matikan Suara'}
-            className="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"
-            title={muted ? 'Suara Mati' : 'Suara Aktif'}
+            onClick={onToggleTour}
+            className="pointer-events-auto flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs sm:text-sm font-bold shadow-xl border border-sky-200/70 transition-colors cursor-pointer whitespace-nowrap"
           >
-            {muted ? <VolumeX className="w-4 h-4 text-slate-400" /> : <Volume2 className="w-4 h-4 text-sky-400" />}
+            <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
+            <span>Putar Penjelasan Animasi</span>
           </button>
-        </div>
-      </header>
+        ) : (
+          <div
+            className="pointer-events-auto w-full max-w-[780px] px-3.5 py-2.5 rounded-xl border border-sky-400/50 shadow-xl flex flex-col gap-2"
+            style={{ backgroundColor: 'rgba(15, 23, 42, 0.93)' }}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-sky-400 font-medium mb-0.5">
+                  <span className="font-mono-tabular">
+                    Bagian {tourStepIndex + 1}/{tourTotalSteps}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-slate-100 font-semibold truncate">{currentTourStep.title}</span>
+                  {tourSubtitle && (
+                    <>
+                      <span className="hidden md:inline text-slate-500" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="hidden md:inline text-amber-300 truncate">{tourSubtitle}</span>
+                    </>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm text-slate-200 leading-snug line-clamp-2">
+                  {currentTourStep.narration}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={onPrevTourStep}
+                  disabled={tourStepIndex <= 0}
+                  aria-label="Bagian Sebelumnya"
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleTour}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  {isTourPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                  <span>{isTourPaused ? 'Lanjutkan' : 'Jeda'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onNextTourStep}
+                  disabled={tourStepIndex >= tourTotalSteps - 1}
+                  aria-label="Bagian Berikutnya"
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onStopTour}
+                  aria-label="Hentikan Animasi"
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/70 text-slate-300 hover:text-rose-200 cursor-pointer"
+                  title="Hentikan Animasi"
+                >
+                  <Square className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="w-full h-1 rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className="h-full bg-sky-400 transition-transform duration-150 origin-left"
+                style={{ transform: `scaleX(${Math.max(0.02, Math.min(1, tourProgress))})` }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* =====================================================================
           UNIFIED COLLAPSIBLE BOTTOM DOCK
       ===================================================================== */}
       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-[940px] flex flex-col items-center pointer-events-none">
-        {/* Contextual Concept / Auto-Tour Voiceover Strip */}
-        {(currentTourStep || (sceneMode === 'smarthome' && (activeApplianceSpec || boyActionNotice))) && !dockCollapsed && (
+        {/* Contextual Smart Home Appliance / Boy Action Strip (visible when panel is open & not in tour) */}
+        {!currentTourStep && sceneMode === 'smarthome' && (activeApplianceSpec || boyActionNotice) && !dockCollapsed && (
           <div
             className="pointer-events-auto w-full mb-2 px-4 py-3 rounded-xl border border-slate-700/90 shadow-xl flex flex-col gap-2"
             style={{ backgroundColor: 'rgba(15, 23, 42, 0.94)' }}
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              {currentTourStep ? (
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-sky-400 font-medium mb-0.5">
-                    <span className="font-mono-tabular">
-                      Bagian {tourStepIndex + 1}/{tourTotalSteps}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-slate-100 font-semibold truncate">{currentTourStep.title}</span>
-                    {tourSubtitle && (
-                      <>
-                        <span className="hidden md:inline text-slate-500" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="hidden md:inline text-amber-300 truncate">{tourSubtitle}</span>
-                      </>
-                    )}
-                  </div>
-                  <p className="text-xs sm:text-sm text-slate-200 leading-relaxed line-clamp-2 sm:line-clamp-none">
-                    {currentTourStep.narration}
-                  </p>
-                </div>
-              ) : activeApplianceSpec ? (
+              {activeApplianceSpec ? (
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs mb-0.5">
                     <span className="font-semibold text-amber-400">{activeApplianceSpec.name}</span>
@@ -258,107 +325,62 @@ export function ControlDock({
               ) : null}
 
               {/* Quick Contextual Controls */}
-              <div className="flex items-center gap-1.5 shrink-0">
-                {currentTourStep ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={onPrevTourStep}
-                      disabled={tourStepIndex <= 0}
-                      aria-label="Bagian Sebelumnya"
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onToggleTour}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                    >
-                      {isTourPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                      <span>{isTourPaused ? 'Lanjutkan' : 'Jeda'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onNextTourStep}
-                      disabled={tourStepIndex >= tourTotalSteps - 1}
-                      aria-label="Bagian Berikutnya"
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onStopTour}
-                      aria-label="Hentikan Tur"
-                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/70 text-slate-300 hover:text-rose-200 cursor-pointer"
-                      title="Hentikan Tur"
-                    >
-                      <Square className="w-3.5 h-3.5" />
-                    </button>
-                  </>
-                ) : activeApplianceSpec ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={onToggleXray}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
-                        xrayEnabled
-                          ? 'bg-sky-500 text-slate-950 hover:bg-sky-400'
-                          : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
-                      }`}
-                    >
-                      {xrayEnabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                      <span>X-Ray {xrayEnabled ? 'Aktif' : 'Mati'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onToggleAppliancePower(activeApplianceSpec.id)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap transition-colors ${
-                        appliancePowerOn[activeApplianceSpec.id]
-                          ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
-                          : 'bg-slate-800 text-slate-400 border border-slate-700'
-                      }`}
-                    >
-                      <Power className="w-3.5 h-3.5" />
-                      <span>{appliancePowerOn[activeApplianceSpec.id] ? 'Nyala' : 'Mati'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenQuiz(activeApplianceSpec.id)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                    >
-                      <BookOpenText className="w-3.5 h-3.5" />
-                      <span>Kuis Benda Ini</span>
-                    </button>
-                  </>
-                ) : null}
-              </div>
+              {activeApplianceSpec && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={onToggleXray}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                      xrayEnabled
+                        ? 'bg-sky-500 text-slate-950 hover:bg-sky-400'
+                        : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                    }`}
+                  >
+                    {xrayEnabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    <span>X-Ray {xrayEnabled ? 'Aktif' : 'Mati'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleAppliancePower(activeApplianceSpec.id)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap transition-colors ${
+                      appliancePowerOn[activeApplianceSpec.id]
+                        ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
+                        : 'bg-slate-800 text-slate-400 border border-slate-700'
+                    }`}
+                  >
+                    <Power className="w-3.5 h-3.5" />
+                    <span>{appliancePowerOn[activeApplianceSpec.id] ? 'Nyala' : 'Mati'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenQuiz(activeApplianceSpec.id)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    <BookOpenText className="w-3.5 h-3.5" />
+                    <span>Kuis Benda Ini</span>
+                  </button>
+                </div>
+              )}
             </div>
-
-            {/* Clean linear audio progress bar during active tour */}
-            {currentTourStep && (
-              <div className="w-full h-1 rounded-full bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full bg-sky-400 transition-transform duration-150 origin-left"
-                  style={{ transform: `scaleX(${Math.max(0.02, Math.min(1, tourProgress))})` }}
-                />
-              </div>
-            )}
           </div>
         )}
 
-        {/* Collapse / Expand Handle */}
+        {/* Collapse / Expand Handle (Always accessible even while animation is running!) */}
         <button
           type="button"
           onClick={onToggleDock}
-          className="pointer-events-auto flex items-center gap-1.5 px-3.5 py-1 rounded-t-lg border border-b-0 border-slate-700/80 text-[11px] font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+          className={`pointer-events-auto flex items-center gap-2 font-medium transition-colors cursor-pointer shadow-lg ${
+            dockCollapsed
+              ? 'px-4 py-2 rounded-xl border border-slate-600/90 text-xs text-slate-100 hover:text-white hover:border-sky-400/70'
+              : 'px-3.5 py-1 rounded-t-lg border border-b-0 border-slate-700/80 text-[11px] text-slate-300 hover:text-white'
+          }`}
           style={{ backgroundColor: 'rgba(15, 23, 42, 0.92)' }}
         >
           {dockCollapsed ? (
             <>
-              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Tampilkan Kontrol (H)</span>
+              <SlidersHorizontal className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+              <span>Tampilkan Panel Kontrol</span>
+              <ChevronUp className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
             </>
           ) : (
             <>
@@ -447,29 +469,9 @@ export function ControlDock({
                     ))}
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="hidden lg:inline text-[11px] text-slate-400">
-                      Seret putar 360° · Cubit/Gulir zoom
-                    </span>
-                    <button
-                      type="button"
-                      onClick={onToggleTour}
-                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      {isTourActive && !isTourPaused ? (
-                        <Pause className="w-3.5 h-3.5" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5" />
-                      )}
-                      <span>
-                        {isTourActive
-                          ? isTourPaused
-                            ? 'Lanjutkan Penjelasan'
-                            : 'Jeda Penjelasan'
-                          : 'Putar Penjelasan Otomatis'}
-                      </span>
-                    </button>
-                  </div>
+                  <span className="hidden md:inline text-[11px] text-slate-400 shrink-0">
+                    Seret putar 360° · Cubit/Gulir zoom
+                  </span>
                 </div>
               </div>
             ) : (
@@ -507,27 +509,6 @@ export function ControlDock({
                         </button>
                       );
                     })}
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={onToggleTour}
-                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      {isTourActive && !isTourPaused ? (
-                        <Pause className="w-3.5 h-3.5" />
-                      ) : (
-                        <Play className="w-3.5 h-3.5" />
-                      )}
-                      <span>
-                        {isTourActive
-                          ? isTourPaused
-                            ? 'Lanjutkan Penjelasan'
-                            : 'Jeda Penjelasan'
-                          : 'Putar Penjelasan Otomatis'}
-                      </span>
-                    </button>
                   </div>
                 </div>
 

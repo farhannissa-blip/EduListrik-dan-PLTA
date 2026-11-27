@@ -154,31 +154,18 @@ export const VOICEOVER_AUDIO = {
   s09: '/assets/aistudio/09_2cfb192a.wav',
 } as const;
 
-export const INTERACTIVE_VOICEOVER_AUDIO: {
-  // 10-18 (optional slots ready for upcoming uploads)
-  panelPlta?: string;
-  panelSmartHome?: string;
-  panelQuiz?: string;
-  pltaOverview?: string;
-  pltaDam?: string;
-  pltaTurbine?: string;
-  pltaSutet?: string;
-  pltaVillage?: string;
-  damClosed?: string;
-  // 19-30 (uploaded & active)
-  damFullOpen: string;
-  smartHomeAllRooms: string;
-  xrayKulkas: string;
-  xrayBlender: string;
-  xrayKipas: string;
-  xraySpeaker: string;
-  xrayOff: string;
-  boyPickUp: string;
-  boyTurnOn: string;
-  boyTurnOff: string;
-  quizCorrect: string;
-  quizWrong: string;
-} = {
+export const INTERACTIVE_VOICEOVER_AUDIO = {
+  // 10-18 (Navigasi Panel, Fokus PLTA 3D & Pintu Air Tertutup)
+  panelPlta: '/assets/aistudio/10_20e0a8c3.wav',
+  panelSmartHome: '/assets/aistudio/11_875ec846.wav',
+  panelQuiz: '/assets/aistudio/12_d2b21135.wav',
+  pltaOverview: '/assets/aistudio/13_c20a20d9.wav',
+  pltaDam: '/assets/aistudio/14_699ca43e.wav',
+  pltaTurbine: '/assets/aistudio/15_a48b2e66.wav',
+  pltaSutet: '/assets/aistudio/16_fcc16a75.wav',
+  pltaVillage: '/assets/aistudio/17_2ee991ce.wav',
+  damClosed: '/assets/aistudio/18_e0c9fe4f.wav',
+  // 19-30 (Pintu Air Terbuka, Rumah Pintar X-Ray, Karakter Budi & Kuis)
   damFullOpen: '/assets/aistudio/19_1d58a9ff.wav',
   smartHomeAllRooms: '/assets/aistudio/20_11f1de18.wav',
   xrayKulkas: '/assets/aistudio/21_ad101ef4.wav',
@@ -191,7 +178,7 @@ export const INTERACTIVE_VOICEOVER_AUDIO: {
   boyTurnOff: '/assets/aistudio/28_d504dbe8.wav',
   quizCorrect: '/assets/aistudio/29_85f5bbc4.wav',
   quizWrong: '/assets/aistudio/30_e6f1681b.wav',
-};
+} as const;
 
 /**
  * Full 9-step synchronized guided tour across Scene 1 (PLTA 3D) -> Scene 2 (Rumah Pintar 3D)
@@ -577,13 +564,238 @@ export const VOICEOVER_SCRIPT_SECTIONS: VoiceoverSegment[] = [
       'Hebat sekali! Sekarang giliranmu: putar model 3D-nya, geser pintu air PLTA, klik benda-benda di Rumah Pintar, lalu uji pemahamanmu di Kuis Energi Interaktif. Selamat belajar dan bereksperimen!',
     audioUrl: VOICEOVER_AUDIO.s09,
   },
+  {
+    id: 'vo-10',
+    sceneLabel: 'Interaksi Panel Atas',
+    timeRange: 'Track 10',
+    title: 'Masuk Scene PLTA 3D',
+    cameraCue: 'Diputar saat siswa menekan tab PLTA 3D di panel atas.',
+    intonationNote: 'Ceria dan mengundang eksplorasi.',
+    script:
+      'Kita masuk ke Pembangkit Listrik Tenaga Air 3D! Geser pintu airnya dan lihat bagaimana air menghasilkan listrik.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.panelPlta,
+  },
+  {
+    id: 'vo-11',
+    sceneLabel: 'Interaksi Panel Atas',
+    timeRange: 'Track 11',
+    title: 'Masuk Scene Rumah Pintar 3D',
+    cameraCue: 'Diputar saat siswa menekan tab Rumah Pintar 3D di panel atas.',
+    intonationNote: 'Antusias mengajak inspeksi X-Ray dan interaksi Budi.',
+    script:
+      'Selamat datang di Rumah Pintar 3D! Klik benda di dapur atau ruang tamu untuk mode X-Ray, atau seret Budi untuk menyalakan alatnya.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.panelSmartHome,
+  },
+  {
+    id: 'vo-12',
+    sceneLabel: 'Interaksi Panel Atas',
+    timeRange: 'Track 12',
+    title: 'Membuka Kuis Energi',
+    cameraCue: 'Diputar saat siswa menekan tombol Kuis.',
+    intonationNote: 'Semangat dan memotivasi.',
+    script:
+      'Waktunya kuis energi! Ayo uji seberapa paham kamu tentang asal listrik dan perubahan energi.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.panelQuiz,
+  },
+  {
+    id: 'vo-13',
+    sceneLabel: 'Interaksi PLTA 3D',
+    timeRange: 'Track 13',
+    title: 'Fokus Semua Jalur PLTA',
+    cameraCue: 'Diputar saat siswa menekan tombol Semua pada panel PLTA.',
+    intonationNote: 'Informatif menjelaskan urutan sistem.',
+    script:
+      'Ini dia jalur lengkap PLTA, mulai dari bendungan waduk, turbin, menara SUTET, sampai desa.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.pltaOverview,
+  },
+  {
+    id: 'vo-14',
+    sceneLabel: 'Interaksi PLTA 3D',
+    timeRange: 'Track 14',
+    title: 'Fokus Bendungan 3D',
+    cameraCue: 'Diputar saat siswa menekan tombol Bendungan atau mengklik bendungan 3D.',
+    intonationNote: 'Jelas menekankan energi potensial gravitasi.',
+    script:
+      'Ini bendungan PLTA. Air yang ditampung tinggi di waduk menyimpan energi potensial gravitasi yang besar.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.pltaDam,
+  },
+  {
+    id: 'vo-15',
+    sceneLabel: 'Interaksi PLTA 3D',
+    timeRange: 'Track 15',
+    title: 'Fokus Turbin & Generator 3D',
+    cameraCue: 'Diputar saat siswa menekan tombol Turbin & Generator atau mengklik rumah pembangkit 3D.',
+    intonationNote: 'Jelas menjelaskan perubahan gerak menjadi listrik.',
+    script:
+      'Di dalam rumah pembangkit ini, aliran air memutar turbin, lalu generator mengubah energi gerak menjadi energi listrik.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.pltaTurbine,
+  },
+  {
+    id: 'vo-16',
+    sceneLabel: 'Interaksi PLTA 3D',
+    timeRange: 'Track 16',
+    title: 'Fokus Menara SUTET 3D',
+    cameraCue: 'Diputar saat siswa menekan tombol Menara SUTET atau mengklik menara 3D.',
+    intonationNote: 'Lugas menjelaskan transmisi tegangan tinggi.',
+    script:
+      'Menara SUTET menyalurkan energi listrik bertegangan tinggi melewati kabel panjang menuju desa.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.pltaSutet,
+  },
+  {
+    id: 'vo-17',
+    sceneLabel: 'Interaksi PLTA 3D',
+    timeRange: 'Track 17',
+    title: 'Fokus Desa 3D',
+    cameraCue: 'Diputar saat siswa menekan tombol Desa 3D atau mengklik rumah-rumah 3D.',
+    intonationNote: 'Hangat dan apresiatif.',
+    script:
+      'Energi listrik akhirnya sampai di desa! Perhatikan lampu rumah-rumah yang menyala terang saat listrik mengalir.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.pltaVillage,
+  },
+  {
+    id: 'vo-18',
+    sceneLabel: 'Interaksi PLTA 3D',
+    timeRange: 'Track 18',
+    title: 'Pintu Air Tertutup (0%)',
+    cameraCue: 'Diputar saat siswa menggeser slider pintu air hingga tertutup.',
+    intonationNote: 'Tenang menjelaskan sebab-akibat.',
+    script:
+      'Pintu air tertutup. Aliran air berhenti, turbin diam, dan listrik ke desa pun padam.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.damClosed,
+  },
+  {
+    id: 'vo-19',
+    sceneLabel: 'Interaksi PLTA 3D',
+    timeRange: 'Track 19',
+    title: 'Pintu Air Terbuka Deras (75%–100%)',
+    cameraCue: 'Diputar saat siswa menggeser slider pintu air hingga deras.',
+    intonationNote: 'Bersemangat mengikuti aliran energi.',
+    script:
+      'Pintu air terbuka lebar! Air mengalir deras memutar turbin dan menyalakan seluruh lampu di desa.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.damFullOpen,
+  },
+  {
+    id: 'vo-20',
+    sceneLabel: 'Interaksi Rumah Pintar 3D',
+    timeRange: 'Track 20',
+    title: 'Tampilan Semua Ruangan',
+    cameraCue: 'Diputar saat siswa menekan tombol Semua Ruangan.',
+    intonationNote: 'Ramah mengajak memilih benda.',
+    script:
+      'Ini tampilan seluruh dapur dan ruang tamu. Pilih benda elektronik untuk melihat isi X-Ray-nya.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.smartHomeAllRooms,
+  },
+  {
+    id: 'vo-21',
+    sceneLabel: 'Interaksi Rumah Pintar 3D',
+    timeRange: 'Track 21',
+    title: 'Inspeksi X-Ray Kulkas',
+    cameraCue: 'Diputar saat siswa mengklik Kulkas 3D atau tombol Kulkas Pintar.',
+    intonationNote: 'Jelas dan edukatif.',
+    script:
+      'X-Ray Kulkas aktif! Motor kompresor memompa pendingin untuk memindahkan panas agar makanan tetap segar.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.xrayKulkas,
+  },
+  {
+    id: 'vo-22',
+    sceneLabel: 'Interaksi Rumah Pintar 3D',
+    timeRange: 'Track 22',
+    title: 'Inspeksi X-Ray Blender',
+    cameraCue: 'Diputar saat siswa mengklik Blender 3D atau tombol Blender Dapur.',
+    intonationNote: 'Jelas dan dinamis.',
+    script:
+      'X-Ray Blender aktif! Magnet dan kumparan tembaga mengubah energi listrik menjadi gerak putar pisau yang kencang.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.xrayBlender,
+  },
+  {
+    id: 'vo-23',
+    sceneLabel: 'Interaksi Rumah Pintar 3D',
+    timeRange: 'Track 23',
+    title: 'Inspeksi X-Ray Kipas Angin',
+    cameraCue: 'Diputar saat siswa mengklik Kipas Angin 3D atau tombol Kipas Angin Berdiri.',
+    intonationNote: 'Segar dan ramah.',
+    script:
+      'X-Ray Kipas Angin aktif! Motor listrik mengubah energi listrik menjadi putaran baling-baling yang menghasilkan angin sejuk.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.xrayKipas,
+  },
+  {
+    id: 'vo-24',
+    sceneLabel: 'Interaksi Rumah Pintar 3D',
+    timeRange: 'Track 24',
+    title: 'Inspeksi X-Ray Speaker',
+    cameraCue: 'Diputar saat siswa mengklik Speaker 3D atau tombol Speaker Audio.',
+    intonationNote: 'Ekspresif menonjolkan bunyi.',
+    script:
+      'X-Ray Speaker aktif! Magnet permanen dan kumparan suara menggetarkan membran hingga menghasilkan gelombang bunyi.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.xraySpeaker,
+  },
+  {
+    id: 'vo-25',
+    sceneLabel: 'Interaksi Rumah Pintar 3D',
+    timeRange: 'Track 25',
+    title: 'Mode X-Ray Dimatikan',
+    cameraCue: 'Diputar saat siswa menonaktifkan mode X-Ray.',
+    intonationNote: 'Ringkas dan jelas.',
+    script: 'Mode X-Ray dimatikan, kembali ke tampilan normal.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.xrayOff,
+  },
+  {
+    id: 'vo-26',
+    sceneLabel: 'Interaksi Karakter Budi',
+    timeRange: 'Track 26',
+    title: 'Budi Diangkat / Diseret',
+    cameraCue: 'Diputar saat siswa mulai menyeret karakter 3D Budi.',
+    intonationNote: 'Ceria dan interaktif.',
+    script: 'Ayo geser Budi ke alat elektronik untuk menyalakan atau mematikannya!',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.boyPickUp,
+  },
+  {
+    id: 'vo-27',
+    sceneLabel: 'Interaksi Karakter Budi',
+    timeRange: 'Track 27',
+    title: 'Alat Dinyalakan (ON)',
+    cameraCue: 'Diputar saat Budi atau tombol menyalakan alat elektronik.',
+    intonationNote: 'Positif dan semangat.',
+    script: 'Alat dinyalakan! Perhatikan motor dan perubahan energinya mulai bekerja.',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.boyTurnOn,
+  },
+  {
+    id: 'vo-28',
+    sceneLabel: 'Interaksi Karakter Budi',
+    timeRange: 'Track 28',
+    title: 'Alat Dimatikan (OFF)',
+    cameraCue: 'Diputar saat Budi atau tombol mematikan alat elektronik.',
+    intonationNote: 'Tenang dan mengingatkan hemat energi.',
+    script: 'Alat dimatikan. Bagus, mematikan alat yang tidak dipakai membantu menghemat listrik!',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.boyTurnOff,
+  },
+  {
+    id: 'vo-29',
+    sceneLabel: 'Interaksi Kuis',
+    timeRange: 'Track 29',
+    title: 'Jawaban Kuis Benar',
+    cameraCue: 'Diputar saat siswa memilih jawaban benar pada kuis.',
+    intonationNote: 'Gembira dan memberi pujian.',
+    script: 'Hebat! Jawabanmu benar sekali!',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.quizCorrect,
+  },
+  {
+    id: 'vo-30',
+    sceneLabel: 'Interaksi Kuis',
+    timeRange: 'Track 30',
+    title: 'Jawaban Kuis Kurang Tepat',
+    cameraCue: 'Diputar saat siswa memilih jawaban kurang tepat pada kuis.',
+    intonationNote: 'Ramah dan menyemangati.',
+    script: 'Belum tepat, yuk baca penjelasannya lalu coba lagi!',
+    audioUrl: INTERACTIVE_VOICEOVER_AUDIO.quizWrong,
+  },
 ];
 
 export function formatVoiceoverPlainText(): string {
   const header = [
     '====================================================================',
     'NASKAH VOICEOVER: LAB ENERGI 3D (PLTA & RUMAH PINTAR DETEKTIF TEKNOLOGI)',
-    'Bahasa: Indonesia (9 Track Audio Terpasang)',
+    'Bahasa: Indonesia (30 Track Audio Terpasang Lengkap)',
     '====================================================================',
     '',
   ].join('\n');

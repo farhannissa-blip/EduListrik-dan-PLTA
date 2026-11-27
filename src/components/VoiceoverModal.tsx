@@ -81,10 +81,10 @@ export function VoiceoverModal({ open, onClose }: VoiceoverModalProps) {
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-semibold text-slate-100 truncate">
-                Naskah &amp; Audio Voiceover (9 Track Aktif)
+                Naskah &amp; Audio Voiceover (30 Track Aktif)
               </h2>
               <p className="text-xs text-slate-400">
-                Rekaman voiceover Anda telah tersinkron dengan Tur Penjelasan Otomatis 3D
+                Seluruh rekaman voiceover Tur Otomatis (01–09) dan Interaksi 3D (10–30) telah terpasang
               </p>
             </div>
           </div>
