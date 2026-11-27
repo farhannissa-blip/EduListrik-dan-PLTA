@@ -126,6 +126,27 @@ function terrainHeightAt(x: number, z: number): number {
   const backRidge = Math.max(0, -z - 12.5) * 0.52 + Math.sin(x * 0.14) * Math.max(0, -z - 10) * 0.14;
   const frontHills = Math.max(0, z - 21) * 0.34 * (0.65 + 0.35 * Math.cos(x * 0.12));
 
+  // Two towering mountain hills flanking the left (-Z) and right (+Z) concrete abutment walls of the dam!
+  // 1) Bukit Kiri / Utara (-Z): tall layered mountain ridge rising behind the left concrete wall (peak ~22m)
+  const northHillGate = THREE.MathUtils.smoothstep(-z, 9.0, 12.0);
+  const northPeakMain =
+    Math.exp(-((x + 12.0) * (x + 12.0)) / (11.5 * 11.5) - ((z + 20.5) * (z + 20.5)) / (9.2 * 9.2)) * 16.5;
+  const northPeakWest =
+    Math.exp(-((x + 26.5) * (x + 26.5)) / (12.5 * 12.5) - ((z + 21.5) * (z + 21.5)) / (9.0 * 9.0)) * 13.5;
+  const northShoulder =
+    Math.exp(-((x + 10.5) * (x + 10.5)) / (6.6 * 6.6) - ((z + 13.0) * (z + 13.0)) / (4.4 * 4.4)) * 10.2;
+  const northDamHill = northHillGate * (northPeakMain + northPeakWest * 0.72 + northShoulder * 0.56);
+
+  // 2) Bukit Kanan / Selatan (+Z): dramatic twin hill gripping the right concrete abutment wall (peak ~19.5m)
+  // Tapers cleanly west of x = -16.5 so the 3D cutaway reservoir aquarium & 3 aquatic creatures stay 100% open!
+  const southHillGate = THREE.MathUtils.smoothstep(z, 9.2, 12.2);
+  const southCutawayClear = THREE.MathUtils.smoothstep(x, -17.5, -12.4);
+  const southPeakMain =
+    Math.exp(-((x + 10.4) * (x + 10.4)) / (5.8 * 5.8) - ((z - 19.6) * (z - 19.6)) / (6.6 * 6.6)) * 17.2;
+  const southShoulder =
+    Math.exp(-((x + 10.6) * (x + 10.6)) / (4.8 * 4.8) - ((z - 13.3) * (z - 13.3)) / (3.8 * 3.8)) * 10.0;
+  const southDamHill = southHillGate * southCutawayClear * (southPeakMain + southShoulder * 0.54);
+
   // Upstream reservoir basin (x < -11.5): deep carved 3D underwater bed (y ~ 0.35)
   // framed by tall back mountains (z < -8.6) and an open front cutaway terrace (z > 8.6)
   // so the full 7.25m-deep 3D volume of water inside the dam is clearly visible!
@@ -133,14 +154,14 @@ function terrainHeightAt(x: number, z: number): number {
     const farUpstreamSlope = Math.max(0, -45 - x) * 0.18;
     if (z < -8.6) {
       const backBank = (-8.6 - z) * 0.78;
-      return 0.45 + backBank + backRidge * 0.75 + farUpstreamSlope * 0.6;
+      return 0.45 + backBank + backRidge * 0.75 + farUpstreamSlope * 0.6 + northDamHill;
     }
     if (z <= 8.65) {
       const bedUndulation = Math.sin(x * 0.18) * Math.cos(z * 0.24) * 0.18;
       return Math.max(0.2, 0.38 + bedUndulation + farUpstreamSlope);
     }
-    // Open sunlit valley apron in front of the 3D reservoir cutaway glass wall
-    return 0.38 + frontHills * 0.8 + farUpstreamSlope * 0.45;
+    // Open sunlit valley apron in front of the 3D reservoir cutaway glass wall + South Dam Hill shoulder
+    return 0.38 + frontHills * 0.8 + farUpstreamSlope * 0.45 + southDamHill;
   }
 
   // Dam foundation transition zone (-11.5 <= x < -7.5)
@@ -148,21 +169,22 @@ function terrainHeightAt(x: number, z: number): number {
     const t = (x + 11.5) / 4.0;
     if (z < -8.6) {
       const backBank = (-8.6 - z) * 0.78;
-      return 0.45 + backBank + backRidge * 0.8;
+      return 0.45 + backBank + backRidge * 0.8 + northDamHill;
     }
     if (z <= 8.65) {
       return THREE.MathUtils.lerp(0.35, 0.18, t);
     }
-    return 0.42 + frontHills * 0.7;
+    return 0.42 + frontHills * 0.7 + southDamHill;
   }
 
-  // Downstream valley with carved wrap-around river channels encircling the elevated village island
+  // Downstream valley with carved single river channel curving around the elevated village
   const riverFactor = riverChannelFactor(x, z);
   const villageDist = Math.hypot((x - 18.2) / 7.8, (z - 1.0) / 7.6);
   const villageIsland = villageDist < 1.0 ? 0.62 * (1 - villageDist * 0.35) : 0;
   const gentleRoll = Math.sin(x * 0.09) * Math.cos(z * 0.1) * 0.35;
   const outerRim = Math.max(0, Math.hypot(x - 6, z) - 30) * 0.26;
-  const baseLand = 1.05 + villageIsland + gentleRoll + backRidge * 0.85 + frontHills * 0.75 + outerRim;
+  const baseLand =
+    1.05 + villageIsland + gentleRoll + backRidge * 0.85 + frontHills * 0.75 + outerRim + northDamHill + southDamHill;
 
   // Carve smooth riverbed cleanly below water surface y = 0.58 wherever riverFactor > 0
   return Math.max(0.06, THREE.MathUtils.lerp(baseLand, 0.08, riverFactor));
@@ -393,9 +415,9 @@ export function createPltaScene(
   };
 
   // =========================================================================
-  // 1. SCULPTED SUNNY GREEN VALLEY & HILLS (72x60 grid for crisp curved riverbanks, still super fast on phones)
+  // 1. SCULPTED SUNNY GREEN VALLEY & TWIN HIGH HILLS FLANKING THE DAM
   // =========================================================================
-  const terrainGeo = trackGeo(new THREE.PlaneGeometry(140, 120, 72, 60));
+  const terrainGeo = trackGeo(new THREE.PlaneGeometry(140, 120, 84, 72));
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes.position;
   const colors = new Float32Array(posAttr.count * 3);
@@ -412,10 +434,12 @@ export function createPltaScene(
       _color.setHex(0x9a917d); // sunlit riverbank pebbles & sand
     } else if (h < 4.5) {
       _color.setHex(0x74b354); // bright sunlit valley meadow
-    } else if (h < 8.5) {
-      _color.setHex(0x589448); // lush green hills
+    } else if (h < 10.5) {
+      _color.setHex(0x528d44); // lush green mountain slopes
+    } else if (h < 15.5) {
+      _color.setHex(0x467942); // rich highland forest slopes
     } else {
-      _color.setHex(0x7a8a78); // sunlit highland ridges
+      _color.setHex(0x73846e); // rocky sunlit twin hill crests
     }
     colors[i * 3] = _color.r;
     colors[i * 3 + 1] = _color.g;
@@ -1131,6 +1155,220 @@ export function createPltaScene(
   spillwayFlow.rotation.z = -0.92;
   damGroup.add(spillwayFlow);
 
+  // 3B. MASSIVE REINFORCED CONCRETE LEFT (-Z) & RIGHT (+Z) DAM ABUTMENT & WING WALLS
+  // Heavily buttressed monoliths locking both sides of the dam directly into the two tall flanking hills!
+  const heavyConcreteMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.concreteMap,
+      bumpMap: textures.concreteBump,
+      bumpScale: 0.09,
+      color: 0xd5dce4,
+      roughness: 0.86,
+      metalness: 0.08,
+    })
+  );
+  const beaconAmberMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.75,
+      roughness: 0.25,
+    })
+  );
+
+  const abutmentProfile = new THREE.Shape();
+  abutmentProfile.moveTo(-3.7, 0);
+  abutmentProfile.lineTo(2.9, 0);
+  abutmentProfile.lineTo(1.5, 10.6);
+  abutmentProfile.lineTo(-2.1, 10.6);
+  abutmentProfile.closePath();
+
+  const abutmentCoreGeo = trackGeo(
+    new THREE.ExtrudeGeometry(abutmentProfile, {
+      depth: 5.4,
+      bevelEnabled: true,
+      bevelThickness: 0.14,
+      bevelSize: 0.12,
+      bevelSegments: 2,
+    })
+  );
+  abutmentCoreGeo.translate(0, 0, -2.7);
+
+  const buttressFinProfile = new THREE.Shape();
+  buttressFinProfile.moveTo(0, 0);
+  buttressFinProfile.lineTo(2.35, 0);
+  buttressFinProfile.lineTo(0.45, 9.6);
+  buttressFinProfile.lineTo(0, 9.6);
+  buttressFinProfile.closePath();
+
+  const buttressFinGeo = trackGeo(
+    new THREE.ExtrudeGeometry(buttressFinProfile, {
+      depth: 0.78,
+      bevelEnabled: true,
+      bevelThickness: 0.06,
+      bevelSize: 0.06,
+      bevelSegments: 1,
+    })
+  );
+  buttressFinGeo.translate(0, 0, -0.39);
+
+  const buildDamAbutmentWing = (side: -1 | 1) => {
+    const wing = new THREE.Group();
+    const coreCenterZ = side * 11.15; // spans |z| = 8.45 .. 13.85 (interlocks dam + tall hill!)
+
+    // 1) Primary Massive Concrete Abutment Monolith
+    const core = new THREE.Mesh(abutmentCoreGeo, heavyConcreteMat);
+    core.position.set(-10.5, 0.0, coreCenterZ);
+    core.castShadow = enableShadows;
+    core.receiveShadow = enableShadows;
+    wing.add(core);
+
+    // 2) Reinforced Dark-Concrete Crown Cap & Parapet Wall
+    const crownCap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.0, 0.48, 5.75)), darkConcreteMat);
+    crownCap.position.set(-10.8, 10.82, coreCenterZ);
+    crownCap.castShadow = enableShadows;
+    wing.add(crownCap);
+
+    // Horizontal Formwork Expansion Seam Ribs across downstream abutment face
+    for (const ry of [3.2, 6.2, 9.0]) {
+      const t = ry / 10.6;
+      const faceX = -10.5 + THREE.MathUtils.lerp(2.9, 1.5, t);
+      const seam = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 0.24, 5.5)), darkConcreteMat);
+      seam.position.set(faceX + 0.04, ry, coreCenterZ);
+      wing.add(seam);
+    }
+
+    // 3) 3 Heavy Angled Concrete Structural Buttresses bracing the abutment downstream face
+    for (const offsetZ of [-1.85, 0.0, 1.85]) {
+      const fin = new THREE.Mesh(buttressFinGeo, darkConcreteMat);
+      fin.position.set(-8.95, 0.0, coreCenterZ + offsetZ);
+      fin.castShadow = enableShadows;
+      fin.receiveShadow = enableShadows;
+      wing.add(fin);
+    }
+
+    // 4) Stepped Concrete Downstream Training Wing Wall (channels water cleanly between strong side walls)
+    const stepSpecs: [number, number, number][] = [
+      [-7.45, 7.6, 1.8],
+      [-6.15, 5.6, 1.5],
+      [-5.1, 3.8, 1.3],
+    ];
+    stepSpecs.forEach(([sx, sh, sw]) => {
+      const stepWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(sw, sh, 2.35)), heavyConcreteMat);
+      stepWall.position.set(sx, sh * 0.5, side * 10.15);
+      stepWall.castShadow = enableShadows;
+      stepWall.receiveShadow = enableShadows;
+      const stepCap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(sw + 0.12, 0.26, 2.52)), darkConcreteMat);
+      stepCap.position.set(sx, sh + 0.1, side * 10.15);
+      wing.add(stepWall, stepCap);
+    });
+
+    // 5) Upstream Mountain-Anchor Retaining Wall
+    if (side === -1) {
+      // North/Left flank: Long heavy reinforced concrete embankment wall anchoring into Bukit Utara
+      const northRetaining = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(11.6, 9.4, 2.4)), heavyConcreteMat);
+      northRetaining.position.set(-18.8, 4.7, -9.95);
+      northRetaining.castShadow = enableShadows;
+      northRetaining.receiveShadow = enableShadows;
+      const northCoping = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(11.8, 0.36, 2.65)), darkConcreteMat);
+      northCoping.position.set(-18.8, 9.52, -9.95);
+      wing.add(northRetaining, northCoping);
+
+      // 4 Vertical Counterfort Pilasters on North Retaining Wall
+      for (const px of [-14.8, -17.6, -20.4, -23.2]) {
+        const pilaster = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.68, 9.3, 0.58)), darkConcreteMat);
+        pilaster.position.set(px, 4.65, -8.72);
+        wing.add(pilaster);
+      }
+    } else {
+      // South/Right flank: Compact heavy concrete anchor pier framing the start of the 3D reservoir cutaway!
+      const southAnchorPier = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.9, 9.6, 3.4)), heavyConcreteMat);
+      southAnchorPier.position.set(-13.35, 4.8, 10.45);
+      southAnchorPier.castShadow = enableShadows;
+      southAnchorPier.receiveShadow = enableShadows;
+      const southPierCap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.08, 0.35, 3.6)), darkConcreteMat);
+      southPierCap.position.set(-13.35, 9.72, 10.45);
+      wing.add(southAnchorPier, southPierCap);
+    }
+
+    // 6) Concrete Control Pier / Turret + Safety Guardrails + Amber Warning Beacon atop each abutment
+    const turret = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.75, 1.35, 1.75)), concreteMat);
+    turret.position.set(-10.6, 11.65, side * 9.55);
+    const turretRoof = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.0, 0.24, 2.0)), darkConcreteMat);
+    turretRoof.position.set(-10.6, 12.42, side * 9.55);
+    const beaconPole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.06, 0.08, 0.72, 6)), steelMat);
+    beaconPole.position.set(-10.6, 12.88, side * 9.55);
+    const beaconLamp = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.18, 8, 8)), beaconAmberMat);
+    beaconLamp.position.set(-10.6, 13.3, side * 9.55);
+    wing.add(turret, turretRoof, beaconPole, beaconLamp);
+
+    // Steel Safety Railings along abutment crest
+    for (const rx of [-12.55, -9.05]) {
+      const crestRail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.1, 0.62, 5.4)), steelMat);
+      crestRail.position.set(rx, 11.35, coreCenterZ);
+      wing.add(crestRail);
+    }
+
+    damGroup.add(wing);
+  };
+
+  buildDamAbutmentWing(-1);
+  buildDamAbutmentWing(1);
+
+  // 3C. 20 Instanced Granite Cliff Rock Outcrops gripping the left & right concrete abutment walls into both tall hills!
+  const cliffRockSpecs: [number, number, number, number, number, number][] = [
+    // Left / North Hill (-Z) bedrock cliffs clamping the left concrete wall
+    [-11.2, -13.8, 3.2, 2.4, 2.6, 0.3],
+    [-14.6, -12.6, 2.9, 2.2, 2.4, 1.1],
+    [-8.0, -12.4, 2.4, 1.9, 2.1, 2.2],
+    [-18.8, -13.4, 3.6, 2.8, 2.8, 0.7],
+    [-22.8, -12.8, 3.3, 2.5, 2.7, 1.8],
+    [-12.5, -17.2, 4.4, 3.5, 3.4, 2.6],
+    [-17.2, -18.5, 4.8, 3.8, 3.6, 0.4],
+    [-7.4, -15.8, 3.2, 2.6, 2.8, 1.5],
+    [-25.5, -16.6, 4.2, 3.3, 3.4, 2.1],
+    [-10.4, -21.2, 4.6, 3.2, 3.8, 0.9],
+    // Right / South Hill (+Z) bedrock cliffs clamping the right concrete wall
+    [-11.0, 13.8, 3.1, 2.4, 2.5, 0.6],
+    [-13.4, 13.2, 2.6, 2.1, 2.2, 1.7],
+    [-7.8, 12.6, 2.3, 1.8, 2.0, 2.5],
+    [-10.2, 16.8, 4.0, 3.2, 3.2, 1.2],
+    [-13.0, 17.6, 3.4, 2.8, 2.8, 2.8],
+    [-7.0, 16.2, 3.0, 2.4, 2.6, 0.2],
+    [-10.6, 20.6, 4.3, 3.1, 3.6, 1.9],
+    [-12.2, 22.8, 3.6, 2.6, 3.1, 0.8],
+    [-6.6, 19.8, 3.1, 2.5, 2.7, 2.3],
+    [-8.6, 14.4, 2.5, 2.0, 2.1, 1.4],
+  ];
+  const cliffRockInst = new THREE.InstancedMesh(
+    trackGeo(new THREE.DodecahedronGeometry(1.0, 1)),
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        map: textures.concreteMap,
+        color: 0x6b7280,
+        roughness: 0.94,
+        metalness: 0.05,
+      })
+    ),
+    cliffRockSpecs.length
+  );
+  cliffRockSpecs.forEach(([rx, rz, sx, sy, sz, rot], idx) => {
+    const ry = terrainHeightAt(rx, rz);
+    _dummy.position.set(rx, ry - sy * 0.22, rz);
+    _dummy.rotation.set(rot * 0.3, rot, rot * 0.2);
+    _dummy.scale.set(sx, sy, sz);
+    _dummy.updateMatrix();
+    cliffRockInst.setMatrixAt(idx, _dummy.matrix);
+    _color.setHex(idx % 3 === 0 ? 0x64748b : idx % 3 === 1 ? 0x71717a : 0x57645c);
+    cliffRockInst.setColorAt(idx, _color);
+  });
+  cliffRockInst.instanceMatrix.needsUpdate = true;
+  if (cliffRockInst.instanceColor) cliffRockInst.instanceColor.needsUpdate = true;
+  cliffRockInst.computeBoundingSphere();
+  cliffRockInst.castShadow = enableShadows;
+  cliffRockInst.receiveShadow = enableShadows;
+  group.add(cliffRockInst);
+
   group.add(damGroup);
 
   // =========================================================================
@@ -1460,12 +1698,21 @@ export function createPltaScene(
     const tx = Math.cos(angle) * radius + 4;
     const tz = Math.sin(angle) * radius * 0.88;
     const inReservoir = tx < -10.5 && Math.abs(tz) < 9.5;
-    const inCutawayFront = tx > -47 && tx < -7 && tz >= 8.0 && tz < 19.5;
+    const inCutawayFront = tx > -47 && tx < -15.5 && tz >= 8.0 && tz < 19.5;
     const inRiver = riverChannelFactor(tx, tz) > 0.08;
-    const inDamZone = tx > -13 && tx < 1 && Math.abs(tz) < 9.5;
+    const inDamZone = tx > -15.2 && tx < -4.0 && Math.abs(tz) < 14.5;
+    const inNorthRetaining = tx > -25.0 && tx < -12.0 && tz < -8.2 && tz > -12.2;
     const inVillage = tx > 12.2 && tx < 25.0 && Math.abs(tz - 0.8) < 7.8;
     const inSutet = Math.hypot(tx - 4.5, tz + 2.2) < 3.2 || Math.hypot(tx - 11.8, tz + 1.5) < 3.2;
-    if (!inReservoir && !inCutawayFront && !inRiver && !inDamZone && !inVillage && !inSutet) {
+    if (
+      !inReservoir &&
+      !inCutawayFront &&
+      !inRiver &&
+      !inDamZone &&
+      !inNorthRetaining &&
+      !inVillage &&
+      !inSutet
+    ) {
       treePositions.push({
         x: tx,
         y: terrainHeightAt(tx, tz),
@@ -1474,6 +1721,42 @@ export function createPltaScene(
       });
     }
   }
+
+  // Dedicated lush hillside pine groves crowning both towering left (-Z) and right (+Z) dam hills!
+  const hillTreeCoords: [number, number, number][] = [
+    // Left / North High Hill (Bukit Utara)
+    [-9.5, -18.5, 1.15],
+    [-13.5, -20.2, 1.25],
+    [-17.5, -19.8, 1.18],
+    [-21.5, -17.4, 1.12],
+    [-26.0, -20.5, 1.22],
+    [-15.2, -24.5, 1.28],
+    [-21.0, -23.8, 1.16],
+    [-7.5, -22.2, 1.1],
+    [-5.8, -16.8, 1.05],
+    [-29.5, -18.2, 1.14],
+    [-11.8, -26.2, 1.2],
+    [-24.2, -26.0, 1.15],
+    // Right / South High Hill (Bukit Selatan)
+    [-9.8, 18.2, 1.18],
+    [-12.2, 19.6, 1.22],
+    [-7.8, 19.4, 1.12],
+    [-10.8, 22.4, 1.26],
+    [-13.4, 21.8, 1.1],
+    [-7.2, 22.8, 1.15],
+    [-9.2, 25.0, 1.2],
+    [-5.4, 17.5, 1.02],
+    [-13.8, 16.4, 1.04],
+    [-6.0, 21.0, 1.08],
+  ];
+  hillTreeCoords.forEach(([tx, tz, s]) => {
+    treePositions.push({
+      x: tx,
+      y: terrainHeightAt(tx, tz),
+      z: tz,
+      s,
+    });
+  });
 
   const trunkInst = new THREE.InstancedMesh(
     trackGeo(new THREE.CylinderGeometry(0.11, 0.17, 1.0, 5)),
@@ -1694,8 +1977,8 @@ export function createPltaScene(
   const rabbitRigs: RabbitRig[] = [
     // Kelinci 1 (Putih) near front village pine trees
     buildRabbit(rabbitWhiteMat, 18.8, 15.5, 2.2, 1.0, 0.55, 0.0),
-    // Kelinci 2 (Cokelat Karamel) near front-left sunlit meadow trees
-    buildRabbit(rabbitBrownMat, -1.6, 12.6, 2.1, 1.15, 0.62, 2.1),
+    // Kelinci 2 (Cokelat Karamel) near sunlit meadow trees below the right dam hill
+    buildRabbit(rabbitBrownMat, 0.8, 12.8, 2.1, 1.15, 0.62, 2.1),
     // Kelinci 3 (Abu-Krem) near back-right pine forest clearing
     buildRabbit(rabbitCreamMat, 25.4, -12.6, 2.1, 1.05, 0.5, 4.2),
   ];
@@ -1712,7 +1995,7 @@ export function createPltaScene(
     group.add(proxy);
     clickTargets.push(proxy);
   };
-  addProxy('dam', [-10.2, 5.2, 0], [5.5, 9.5, 16]);
+  addProxy('dam', [-10.2, 5.6, 0], [6.8, 11.2, 26.5]);
   addProxy('turbine', [-4.6, 2.4, 1.6], [6.5, 4.4, 4.8]);
   addProxy('sutet', [8.0, 6.2, -1.8], [10.5, 11.5, 5.5]);
   addProxy('village', [18.0, 2.8, 1.0], [10.5, 4.8, 12.5]);
