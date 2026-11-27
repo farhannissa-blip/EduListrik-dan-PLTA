@@ -126,11 +126,26 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Unlock Web Audio on first touch/click so natural outdoor birdsong & water ambiance can play gently
+  useEffect(() => {
+    const handleFirstGesture = () => {
+      soundEngine.unlock();
+    };
+    window.addEventListener('pointerdown', handleFirstGesture, { once: true, passive: true });
+    return () => window.removeEventListener('pointerdown', handleFirstGesture);
+  }, []);
+
+  // Sync guided explanation state so chirping birds are audible ONLY when explanation is NOT playing
+  useEffect(() => {
+    soundEngine.setExplanationActive(isTourActive && !isTourPaused);
+    soundEngine.setBirdAmbientEnabled(sceneMode === 'plta');
+  }, [isTourActive, isTourPaused, sceneMode]);
+
   // Update procedural ambient audio
   useEffect(() => {
     if (sceneMode === 'plta') {
-      const level = damOpen / 100;
-      soundEngine.updateAmbient(level, level * 0.75, 78 + level * 55);
+      const level = Math.max(0.18, damOpen / 100);
+      soundEngine.updateAmbient(level, (damOpen / 100) * 0.75, 78 + (damOpen / 100) * 55);
     } else {
       const anyOn = selectedAppliance ? appliancePowerOn[selectedAppliance] : false;
       const freq =

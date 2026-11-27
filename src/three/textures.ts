@@ -5,6 +5,7 @@ export interface ProceduralTextureSet {
   concreteBump: THREE.CanvasTexture;
   terrainMap: THREE.CanvasTexture;
   waterBump: THREE.CanvasTexture;
+  riverFlowMap: THREE.CanvasTexture;
   copperCoilMap: THREE.CanvasTexture;
   woodFloorMap: THREE.CanvasTexture;
   kitchenTileMap: THREE.CanvasTexture;
@@ -130,6 +131,41 @@ export function createProceduralTextures(maxAnisotropy: number, isMobile = false
   }
   const waterBump = register(watC, false, 4, 4);
 
+  // 4B. Seamless Rushing River Current & Whitewater Foam Texture (256x128, scrolls along U)
+  const [rivC, rivCtx] = makeCanvas(256, 128);
+  const rivBg = rivCtx.createLinearGradient(0, 0, 0, 128);
+  rivBg.addColorStop(0.0, '#0369a1');
+  rivBg.addColorStop(0.18, '#0ea5e9');
+  rivBg.addColorStop(0.5, '#0284c7');
+  rivBg.addColorStop(0.82, '#0ea5e9');
+  rivBg.addColorStop(1.0, '#0369a1');
+  rivCtx.fillStyle = rivBg;
+  rivCtx.fillRect(0, 0, 256, 128);
+
+  // Elongated turquoise & bright whitewater foam streaks (wrapped across x=0/256 for seamless scrolling)
+  for (let i = 0; i < 48; i++) {
+    const sx = (i * 37) % 256;
+    const sy = 10 + ((i * 23) % 108);
+    const len = 26 + ((i * 19) % 44);
+    const isFoam = i % 3 === 0;
+    rivCtx.strokeStyle = isFoam
+      ? `rgba(240, 249, 255, ${0.45 + (i % 4) * 0.12})`
+      : `rgba(125, 211, 252, ${0.35 + (i % 3) * 0.14})`;
+    rivCtx.lineWidth = isFoam ? 2.4 : 3.2;
+    rivCtx.lineCap = 'round';
+    for (const shift of [0, -256, 256]) {
+      rivCtx.beginPath();
+      rivCtx.moveTo(sx + shift, sy);
+      rivCtx.quadraticCurveTo(sx + shift + len * 0.5, sy + ((i % 2 === 0 ? 1 : -1) * 3.2), sx + shift + len, sy);
+      rivCtx.stroke();
+    }
+  }
+  // Subtle frothy white riverbank edges (top & bottom of ribbon V=0 and V=1)
+  rivCtx.fillStyle = 'rgba(224, 242, 254, 0.42)';
+  rivCtx.fillRect(0, 0, 256, 6);
+  rivCtx.fillRect(0, 122, 256, 6);
+  const riverFlowMap = register(rivC, true, 1, 1);
+
   // 5. Copper coil winding texture (128x128)
   const [copC, copCtx] = makeCanvas(128, 128);
   copCtx.fillStyle = '#b85d28';
@@ -231,6 +267,7 @@ export function createProceduralTextures(maxAnisotropy: number, isMobile = false
     concreteBump,
     terrainMap,
     waterBump,
+    riverFlowMap,
     copperCoilMap,
     woodFloorMap,
     kitchenTileMap,

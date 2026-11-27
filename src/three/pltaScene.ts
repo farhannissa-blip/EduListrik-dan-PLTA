@@ -18,9 +18,112 @@ const _up = new THREE.Vector3(0, 1, 0);
 const _quat = new THREE.Quaternion();
 const _color = new THREE.Color();
 
+// =========================================================================
+// DOWNSTREAM RIVER PATH (Single Continuous Channel Flowing Around the Village)
+// =========================================================================
+const RIVER_CURVE = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(-7.4, 0.58, 0.2),
+  new THREE.Vector3(-7.5, 0.58, 4.8),
+  new THREE.Vector3(-3.2, 0.58, 6.2),
+  new THREE.Vector3(4.5, 0.58, 5.5),
+  new THREE.Vector3(8.8, 0.58, 5.8),
+  new THREE.Vector3(12.2, 0.58, 9.8),
+  new THREE.Vector3(18.6, 0.58, 11.4),
+  new THREE.Vector3(25.4, 0.58, 8.8),
+  new THREE.Vector3(28.0, 0.58, 2.0),
+  new THREE.Vector3(26.8, 0.58, -5.2),
+  new THREE.Vector3(33.2, 0.58, -6.8),
+  new THREE.Vector3(46.0, 0.58, -4.4),
+]);
+
+// Pre-sampled 2D polyline segments for blazing-fast river channel distance lookup
+const RIVER_SAMPLES: [number, number, number][] = (() => {
+  const pts: [number, number, number][] = [];
+  const count = 56;
+  const halfWidth = 1.95;
+  for (let i = 0; i <= count; i++) {
+    const p = RIVER_CURVE.getPoint(i / count);
+    pts.push([p.x, p.z, halfWidth]);
+  }
+  return pts;
+})();
+
+function riverChannelFactor(x: number, z: number): number {
+  if (x < -8.5) return 0;
+  let best = 0;
+  for (let i = 0; i < RIVER_SAMPLES.length; i++) {
+    const [rx, rz, hw] = RIVER_SAMPLES[i];
+    const d = Math.hypot(x - rx, z - rz);
+    const outer = hw + 1.5;
+    if (d < outer) {
+      const f = d <= hw ? 1 : 1 - (d - hw) / 1.5;
+      if (f > best) best = f;
+    }
+  }
+  return best;
+}
+
+function buildRiverRibbonGeometry(
+  curve: THREE.CatmullRomCurve3,
+  halfWidth: number,
+  segments: number,
+  uvRepeat: number,
+  topY = 0.58
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const pt = new THREE.Vector3();
+  const tang = new THREE.Vector3();
+
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    curve.getPoint(t, pt);
+    curve.getTangent(t, tang);
+    const len = Math.hypot(tang.x, tang.z) || 1;
+    const nx = -tang.z / len;
+    const nz = tang.x / len;
+    const u = t * uvRepeat;
+
+    // 0: left-skirt-bottom, 1: left-top, 2: right-top, 3: right-skirt-bottom
+    positions.push(
+      pt.x - nx * (halfWidth + 0.12),
+      topY - 0.65,
+      pt.z - nz * (halfWidth + 0.12),
+      pt.x - nx * halfWidth,
+      topY,
+      pt.z - nz * halfWidth,
+      pt.x + nx * halfWidth,
+      topY,
+      pt.z + nz * halfWidth,
+      pt.x + nx * (halfWidth + 0.12),
+      topY - 0.65,
+      pt.z + nz * (halfWidth + 0.12)
+    );
+    uvs.push(u, 0, u, 0.05, u, 0.95, u, 1);
+
+    if (i < segments) {
+      const row = i * 4;
+      const next = (i + 1) * 4;
+      // Left skirt
+      indices.push(row + 0, row + 1, next + 0, row + 1, next + 1, next + 0);
+      // Top flowing surface (+Y normal)
+      indices.push(row + 1, row + 2, next + 1, row + 2, next + 2, next + 1);
+      // Right skirt
+      indices.push(row + 2, row + 3, next + 2, row + 3, next + 3, next + 2);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function terrainHeightAt(x: number, z: number): number {
-  const riverDist = Math.abs(z - Math.sin(x * 0.08) * 1.6);
-  const backRidge = Math.max(0, -z - 8) * 0.55 + Math.sin(x * 0.14) * Math.max(0, -z - 6) * 0.14;
+  const backRidge = Math.max(0, -z - 12.5) * 0.52 + Math.sin(x * 0.14) * Math.max(0, -z - 10) * 0.14;
   const frontHills = Math.max(0, z - 21) * 0.34 * (0.65 + 0.35 * Math.cos(x * 0.12));
 
   // Upstream reservoir basin (x < -11.5): deep carved 3D underwater bed (y ~ 0.35)
@@ -53,15 +156,16 @@ function terrainHeightAt(x: number, z: number): number {
     return 0.42 + frontHills * 0.7;
   }
 
-  const riverCut = riverDist < 3.4 ? -0.55 * (1 - riverDist / 3.4) : 0;
-  const villagePlateau = x > 10 && x < 24 && Math.abs(z) < 9.5 ? 1.05 : 0;
-  const gentleRoll = Math.sin(x * 0.09) * Math.cos(z * 0.1) * 0.45;
-  const outerRim = Math.max(0, Math.hypot(x - 4, z) - 26) * 0.28;
+  // Downstream valley with carved wrap-around river channels encircling the elevated village island
+  const riverFactor = riverChannelFactor(x, z);
+  const villageDist = Math.hypot((x - 18.2) / 7.8, (z - 1.0) / 7.6);
+  const villageIsland = villageDist < 1.0 ? 0.62 * (1 - villageDist * 0.35) : 0;
+  const gentleRoll = Math.sin(x * 0.09) * Math.cos(z * 0.1) * 0.35;
+  const outerRim = Math.max(0, Math.hypot(x - 6, z) - 30) * 0.26;
+  const baseLand = 1.05 + villageIsland + gentleRoll + backRidge * 0.85 + frontHills * 0.75 + outerRim;
 
-  return Math.max(
-    0.05,
-    0.75 + riverCut + villagePlateau * (riverDist > 3.6 ? 1 : 0.15) + gentleRoll + backRidge * 0.8 + frontHills * 0.75 + outerRim
-  );
+  // Carve smooth riverbed cleanly below water surface y = 0.58 wherever riverFactor > 0
+  return Math.max(0.06, THREE.MathUtils.lerp(baseLand, 0.08, riverFactor));
 }
 
 /**
@@ -289,9 +393,9 @@ export function createPltaScene(
   };
 
   // =========================================================================
-  // 1. SCULPTED SUNNY GREEN VALLEY & HILLS (Optimized 56x46 grid for fast mobile FPS)
+  // 1. SCULPTED SUNNY GREEN VALLEY & HILLS (72x60 grid for crisp curved riverbanks, still super fast on phones)
   // =========================================================================
-  const terrainGeo = trackGeo(new THREE.PlaneGeometry(140, 120, 56, 46));
+  const terrainGeo = trackGeo(new THREE.PlaneGeometry(140, 120, 72, 60));
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes.position;
   const colors = new Float32Array(posAttr.count * 3);
@@ -304,8 +408,8 @@ export function createPltaScene(
 
     if (x < -11.4 && z > -8.9 && z < 8.9 && h < 3.2) {
       _color.setHex(0x1b4d5c); // deep submerged wet reservoir bed
-    } else if (h < 0.7) {
-      _color.setHex(0x8c8778); // sunlit river gravel
+    } else if (riverChannelFactor(x, z) > 0.35 || h < 0.72) {
+      _color.setHex(0x9a917d); // sunlit riverbank pebbles & sand
     } else if (h < 4.5) {
       _color.setHex(0x74b354); // bright sunlit valley meadow
     } else if (h < 8.5) {
@@ -850,26 +954,70 @@ export function createPltaScene(
   splashFoam.position.set(-5.8, 0.61, 0);
   group.add(splashFoam);
 
-  // 2F. 3D Downstream River Volume (extruded depth so riverbed never looks hollow from the side)
-  const riverGeo = trackGeo(new THREE.BoxGeometry(54, 1.25, 6.2, 18, 1, 2));
-  const riverPos = riverGeo.attributes.position;
-  for (let i = 0; i < riverPos.count; i++) {
-    const rx = riverPos.getX(i) + 17;
-    const rz = riverPos.getZ(i);
-    riverPos.setZ(i, rz + Math.sin(rx * 0.08) * 1.6);
-  }
-  riverGeo.computeVertexNormals();
-  const riverMesh = new THREE.Mesh(riverGeo, [
-    waterVolumeMat,
-    waterVolumeMat,
-    waterSurfaceMat,
-    waterVolumeMat,
-    waterVolumeMat,
-    waterVolumeMat,
-  ]);
-  riverMesh.position.set(17, -0.05, 0);
+  // 2F. Single Continuous Rushing 3D River Sweeping Around the Village + Animated Whitewater!
+  const riverFlowMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.riverFlowMap,
+      bumpMap: textures.waterBump,
+      bumpScale: 0.14,
+      color: 0xe0f2fe,
+      emissive: 0x0369a1,
+      emissiveIntensity: 0.24,
+      roughness: 0.16,
+      metalness: 0.14,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+    })
+  );
+
+  const riverMesh = new THREE.Mesh(
+    trackGeo(buildRiverRibbonGeometry(RIVER_CURVE, 1.95, 72, 16, 0.58)),
+    riverFlowMat
+  );
   riverMesh.receiveShadow = enableShadows;
   group.add(riverMesh);
+
+  // 64 Animated 3D Whitewater Foam Current Streaks racing briskly along the single river channel!
+  const riverFoamCount = 64;
+  const riverFoamInst = new THREE.InstancedMesh(
+    trackGeo(new THREE.BoxGeometry(1.15, 0.06, 0.22)),
+    trackMat(
+      new THREE.MeshBasicMaterial({
+        color: 0xf0f9ff,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+      })
+    ),
+    riverFoamCount
+  );
+  riverFoamInst.frustumCulled = false;
+  riverFoamInst.renderOrder = 2;
+  group.add(riverFoamInst);
+
+  // Charming Wooden Village Footbridge crossing the rushing river channel into the village
+  const bridgeGroup = new THREE.Group();
+  const bridgePt = RIVER_CURVE.getPoint(0.47);
+  const bridgeTan = RIVER_CURVE.getTangent(0.47);
+  bridgeGroup.position.set(bridgePt.x, 0.78, bridgePt.z);
+  bridgeGroup.rotation.y = Math.atan2(-bridgeTan.z, bridgeTan.x) + Math.PI / 2;
+  const bridgeWoodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }));
+  const bridgeRailMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88 }));
+  const bridgeDeck = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.7, 0.16, 1.45)), bridgeWoodMat);
+  bridgeDeck.position.y = 0.24;
+  bridgeGroup.add(bridgeDeck);
+  for (const side of [-0.66, 0.66]) {
+    const rail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.7, 0.1, 0.09)), bridgeRailMat);
+    rail.position.set(0, 0.88, side);
+    bridgeGroup.add(rail);
+    for (const px of [-2.05, -0.7, 0.7, 2.05]) {
+      const post = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.11, 0.95, 0.11)), bridgeRailMat);
+      post.position.set(px, 0.48, side);
+      bridgeGroup.add(post);
+    }
+  }
+  group.add(bridgeGroup);
 
   // =========================================================================
   // 3. COMPOSITE CONCRETE HYDROELECTRIC DAM
@@ -1306,16 +1454,16 @@ export function createPltaScene(
   // 8. INSTANCED SUNLIT PINE TREES (3 Draw Calls Total for Whole Forest!)
   // =========================================================================
   const treePositions: { x: number; y: number; z: number; s: number }[] = [];
-  for (let i = 0; i < 52; i++) {
+  for (let i = 0; i < 64; i++) {
     const angle = i * 2.39996;
-    const radius = 12 + (i % 16) * 1.5;
-    const tx = Math.cos(angle) * radius + 2;
-    const tz = Math.sin(angle) * radius * 0.85;
+    const radius = 12 + (i % 18) * 1.55;
+    const tx = Math.cos(angle) * radius + 4;
+    const tz = Math.sin(angle) * radius * 0.88;
     const inReservoir = tx < -10.5 && Math.abs(tz) < 9.5;
     const inCutawayFront = tx > -47 && tx < -7 && tz >= 8.0 && tz < 19.5;
-    const inRiver = tx > -12 && Math.abs(tz - Math.sin(tx * 0.08) * 1.6) < 4.5;
+    const inRiver = riverChannelFactor(tx, tz) > 0.08;
     const inDamZone = tx > -13 && tx < 1 && Math.abs(tz) < 9.5;
-    const inVillage = tx > 12.5 && tx < 25 && Math.abs(tz) < 8.2;
+    const inVillage = tx > 12.2 && tx < 25.0 && Math.abs(tz - 0.8) < 7.8;
     const inSutet = Math.hypot(tx - 4.5, tz + 2.2) < 3.2 || Math.hypot(tx - 11.8, tz + 1.5) < 3.2;
     if (!inReservoir && !inCutawayFront && !inRiver && !inDamZone && !inVillage && !inSutet) {
       treePositions.push({
@@ -1374,6 +1522,185 @@ export function createPltaScene(
   group.add(trunkInst, foliage1Inst, foliage2Inst);
 
   // =========================================================================
+  // 8B. ANIMATED 3D LAND ANIMALS (2 DEER / RUSA + 3 RABBITS / KELINCI AROUND TREES)
+  // =========================================================================
+  interface DeerRig {
+    root: THREE.Group;
+    neckPivot: THREE.Group;
+    legFL: THREE.Group;
+    legFR: THREE.Group;
+    legBL: THREE.Group;
+    legBR: THREE.Group;
+    cx: number;
+    cz: number;
+    rx: number;
+    rz: number;
+    speed: number;
+    phaseOffset: number;
+    walkAngle: number;
+  }
+
+  interface RabbitRig {
+    root: THREE.Group;
+    earL: THREE.Mesh;
+    earR: THREE.Mesh;
+    cx: number;
+    cz: number;
+    rx: number;
+    rz: number;
+    speed: number;
+    phaseOffset: number;
+    walkAngle: number;
+  }
+
+  const deerCoatMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78 }));
+  const deerDoeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.78 }));
+  const deerBellyMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.82 }));
+  const deerHoofMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.85 }));
+  const deerAntlerMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe7d3b0, roughness: 0.72 }));
+
+  const deerBodyGeo = trackGeo(new THREE.BoxGeometry(1.15, 0.48, 0.42));
+  const deerLegGeo = trackGeo(new THREE.CylinderGeometry(0.055, 0.04, 0.68, 6));
+  const deerNeckGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.15, 0.56, 7));
+  const deerHeadGeo = trackGeo(new THREE.BoxGeometry(0.38, 0.22, 0.2));
+  const deerEarGeo = trackGeo(new THREE.ConeGeometry(0.06, 0.18, 5));
+  const deerAntlerGeo = trackGeo(new THREE.CylinderGeometry(0.02, 0.028, 0.36, 5));
+
+  const buildDeer = (
+    withAntlers: boolean,
+    coatMat: THREE.Material,
+    cx: number,
+    cz: number,
+    rx: number,
+    rz: number,
+    speed: number,
+    phaseOffset: number
+  ): DeerRig => {
+    const root = new THREE.Group();
+    const torso = new THREE.Mesh(deerBodyGeo, coatMat);
+    torso.position.set(0, 0.78, 0);
+    const belly = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.88, 0.16, 0.36)), deerBellyMat);
+    belly.position.set(0, 0.54, 0);
+    const tail = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.11, 6, 6)), deerBellyMat);
+    tail.position.set(-0.62, 0.86, 0);
+    root.add(torso, belly, tail);
+
+    const makeLeg = (lx: number, lz: number) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(lx, 0.62, lz);
+      const leg = new THREE.Mesh(deerLegGeo, coatMat);
+      leg.position.y = -0.28;
+      const hoof = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.045, 0.05, 0.12, 6)), deerHoofMat);
+      hoof.position.y = -0.6;
+      pivot.add(leg, hoof);
+      root.add(pivot);
+      return pivot;
+    };
+    const legFL = makeLeg(0.38, -0.15);
+    const legFR = makeLeg(0.38, 0.15);
+    const legBL = makeLeg(-0.38, -0.15);
+    const legBR = makeLeg(-0.38, 0.15);
+
+    const neckPivot = new THREE.Group();
+    neckPivot.position.set(0.46, 0.92, 0);
+    const neck = new THREE.Mesh(deerNeckGeo, coatMat);
+    neck.position.set(0.12, 0.24, 0);
+    neck.rotation.z = -0.35;
+    const head = new THREE.Mesh(deerHeadGeo, coatMat);
+    head.position.set(0.32, 0.5, 0);
+    const snout = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.06, 6, 6)), deerHoofMat);
+    snout.position.set(0.51, 0.47, 0);
+    neckPivot.add(neck, head, snout);
+
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(deerEarGeo, coatMat);
+      ear.position.set(0.2, 0.64, s * 0.12);
+      ear.rotation.set(s * 0.4, 0, 0.25);
+      neckPivot.add(ear);
+      if (withAntlers) {
+        const mainAntler = new THREE.Mesh(deerAntlerGeo, deerAntlerMat);
+        mainAntler.position.set(0.24, 0.76, s * 0.1);
+        mainAntler.rotation.set(s * 0.32, 0, -0.18);
+        const tine = new THREE.Mesh(deerAntlerGeo, deerAntlerMat);
+        tine.scale.set(0.75, 0.55, 0.75);
+        tine.position.set(0.31, 0.84, s * 0.17);
+        tine.rotation.set(s * 0.55, 0, -0.6);
+        neckPivot.add(mainAntler, tine);
+      }
+    }
+    root.add(neckPivot);
+    root.scale.setScalar(1.18);
+    group.add(root);
+
+    return { root, neckPivot, legFL, legFR, legBL, legBR, cx, cz, rx, rz, speed, phaseOffset, walkAngle: phaseOffset * 2.5 };
+  };
+
+  const deerRigs: DeerRig[] = [
+    // Rusa 1 (Stag with antlers) strolling & grazing near front meadow pine trees
+    buildDeer(true, deerCoatMat, 6.2, 14.2, 2.8, 1.35, 0.26, 0.3),
+    // Rusa 2 (Doe) strolling & grazing near northern forest slope trees
+    buildDeer(false, deerDoeMat, 1.8, -11.8, 2.9, 1.25, 0.22, 2.4),
+  ];
+
+  // 3 Animated Hopping Rabbits (Kelinci) around the sunlit pine meadows
+  const rabbitWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.82 }));
+  const rabbitBrownMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd6a77a, roughness: 0.82 }));
+  const rabbitCreamMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.84 }));
+  const rabbitPinkMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.7 }));
+
+  const rabBodyGeo = trackGeo(new THREE.SphereGeometry(0.26, 10, 8));
+  const rabHeadGeo = trackGeo(new THREE.SphereGeometry(0.18, 9, 8));
+  const rabTailGeo = trackGeo(new THREE.SphereGeometry(0.1, 7, 6));
+  const rabEarGeo = trackGeo(new THREE.ConeGeometry(0.055, 0.34, 6));
+
+  const buildRabbit = (
+    furMat: THREE.Material,
+    cx: number,
+    cz: number,
+    rx: number,
+    rz: number,
+    speed: number,
+    phaseOffset: number
+  ): RabbitRig => {
+    const root = new THREE.Group();
+    const body = new THREE.Mesh(rabBodyGeo, furMat);
+    body.scale.set(1.25, 0.88, 0.9);
+    body.position.set(0, 0.24, 0);
+    const head = new THREE.Mesh(rabHeadGeo, furMat);
+    head.position.set(0.28, 0.36, 0);
+    const nose = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.036, 6, 6)), rabbitPinkMat);
+    nose.position.set(0.45, 0.35, 0);
+    const tail = new THREE.Mesh(rabTailGeo, rabbitWhiteMat);
+    tail.position.set(-0.33, 0.24, 0);
+    const earL = new THREE.Mesh(rabEarGeo, furMat);
+    earL.position.set(0.24, 0.62, -0.07);
+    earL.rotation.set(-0.18, 0, -0.15);
+    const earR = new THREE.Mesh(rabEarGeo, furMat);
+    earR.position.set(0.24, 0.62, 0.07);
+    earR.rotation.set(0.18, 0, -0.15);
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(eyePupilGeo, eyePupilMat);
+      eye.scale.setScalar(0.58);
+      eye.position.set(0.39, 0.4, s * 0.11);
+      root.add(eye);
+    }
+    root.add(body, head, nose, tail, earL, earR);
+    root.scale.setScalar(1.28);
+    group.add(root);
+
+    return { root, earL, earR, cx, cz, rx, rz, speed, phaseOffset, walkAngle: phaseOffset };
+  };
+
+  const rabbitRigs: RabbitRig[] = [
+    // Kelinci 1 (Putih) near front village pine trees
+    buildRabbit(rabbitWhiteMat, 18.8, 15.5, 2.2, 1.0, 0.55, 0.0),
+    // Kelinci 2 (Cokelat Karamel) near front-left sunlit meadow trees
+    buildRabbit(rabbitBrownMat, -1.6, 12.6, 2.1, 1.15, 0.62, 2.1),
+    // Kelinci 3 (Abu-Krem) near back-right pine forest clearing
+    buildRabbit(rabbitCreamMat, 25.4, -12.6, 2.1, 1.05, 0.5, 4.2),
+  ];
+
+  // =========================================================================
   // 9. CLICKABLE LANDMARK PROXIES (Layer 1)
   // =========================================================================
   const proxyMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
@@ -1397,6 +1724,8 @@ export function createPltaScene(
   let waterPhase = 0;
   let creaturePhase = 0;
   let underwaterFlowPhase = 0;
+  let riverScrollPhase = 0;
+  let riverFoamPhase = 0;
   let powerArrival = 0;
 
   const update = (dt: number, elapsed: number, damOpen: number) => {
@@ -1408,6 +1737,38 @@ export function createPltaScene(
 
     textures.waterBump.offset.x = (elapsed * (0.08 + smoothOpen * 0.35)) % 1;
     textures.waterBump.offset.y = (elapsed * 0.04) % 1;
+
+    // Continuous brisk rushing river surface scroll (always lively, surges faster when dam opens!)
+    riverScrollPhase += (0.55 + smoothOpen * 1.65) * clampedDt;
+    textures.riverFlowMap.offset.x = -(riverScrollPhase % 1);
+    textures.riverFlowMap.offset.y = Math.sin(elapsed * 2.2) * 0.03;
+
+    // 64 3D Whitewater Foam Streaks rushing dynamically along the single river channel!
+    riverFoamPhase += (0.088 + smoothOpen * 0.24) * clampedDt;
+    for (let i = 0; i < riverFoamCount; i++) {
+      const laneIdx = i % 5;
+      const centerBoost = laneIdx === 2 ? 1.14 : laneIdx === 1 || laneIdx === 3 ? 1.04 : 0.92;
+      const t = (riverFoamPhase * centerBoost + i / riverFoamCount) % 1;
+
+      RIVER_CURVE.getPoint(t, _vecA);
+      RIVER_CURVE.getTangent(t, _vecC);
+      const tLen = Math.hypot(_vecC.x, _vecC.z) || 1;
+      const rx = -_vecC.z / tLen;
+      const rz = _vecC.x / tLen;
+      const lateralOffset = (laneIdx - 2) * 0.62 + Math.sin(elapsed * 4.5 + i) * 0.11;
+
+      _dummy.position.set(
+        _vecA.x + rx * lateralOffset,
+        0.61 + Math.sin(elapsed * 8 + i * 1.7) * 0.025,
+        _vecA.z + rz * lateralOffset
+      );
+      _dummy.rotation.set(0, Math.atan2(-_vecC.z, _vecC.x), 0);
+      const streakLen = (0.78 + (i % 3) * 0.34) * (0.85 + smoothOpen * 0.72);
+      _dummy.scale.set(streakLen, 1, 0.82 + smoothOpen * 0.45);
+      _dummy.updateMatrix();
+      riverFoamInst.setMatrixAt(i, _dummy.matrix);
+    }
+    riverFoamInst.instanceMatrix.needsUpdate = true;
 
     spillwayFlowMat.opacity = smoothOpen > 0.02 ? THREE.MathUtils.clamp(0.24 + smoothOpen * 0.68, 0, 0.92) : 0;
     spillwayFlow.scale.y = 0.35 + smoothOpen * 0.95;
@@ -1568,11 +1929,69 @@ export function createPltaScene(
     }
     pulseInstanced.instanceMatrix.needsUpdate = true;
 
+    // Animate 3D Land Animals (2 Grazing/Walking Deer + 3 Hopping Rabbits around the pine trees)
+    for (let d = 0; d < deerRigs.length; d++) {
+      const deer = deerRigs[d];
+      const cycle = (elapsed * 0.14 + deer.phaseOffset) % 1;
+      const isGrazing = cycle > 0.68;
+      if (!isGrazing) {
+        deer.walkAngle += deer.speed * clampedDt;
+      }
+      const dx = deer.cx + Math.cos(deer.walkAngle) * deer.rx;
+      const dz = deer.cz + Math.sin(deer.walkAngle) * deer.rz;
+      const dy = terrainHeightAt(dx, dz);
+      const vx = -Math.sin(deer.walkAngle) * deer.rx;
+      const vz = Math.cos(deer.walkAngle) * deer.rz;
+      deer.root.position.set(dx, dy, dz);
+      deer.root.rotation.y = Math.atan2(-vz, vx);
+
+      if (!isGrazing) {
+        const stride = Math.sin(elapsed * 4.6 + d * 2.0) * 0.36;
+        deer.legFL.rotation.z = stride;
+        deer.legBR.rotation.z = stride;
+        deer.legFR.rotation.z = -stride;
+        deer.legBL.rotation.z = -stride;
+        deer.neckPivot.rotation.z = THREE.MathUtils.lerp(
+          deer.neckPivot.rotation.z,
+          Math.sin(elapsed * 2.3 + d) * 0.08,
+          Math.min(1, clampedDt * 5)
+        );
+      } else {
+        // Gentle grazing pose: stands smoothly in place while dipping neck to nibble grass
+        deer.legFL.rotation.z = THREE.MathUtils.lerp(deer.legFL.rotation.z, 0, Math.min(1, clampedDt * 6));
+        deer.legFR.rotation.z = THREE.MathUtils.lerp(deer.legFR.rotation.z, 0, Math.min(1, clampedDt * 6));
+        deer.legBL.rotation.z = THREE.MathUtils.lerp(deer.legBL.rotation.z, 0, Math.min(1, clampedDt * 6));
+        deer.legBR.rotation.z = THREE.MathUtils.lerp(deer.legBR.rotation.z, 0, Math.min(1, clampedDt * 6));
+        const nibble = -0.95 + Math.sin(elapsed * 5.2 + d) * 0.12;
+        deer.neckPivot.rotation.z = THREE.MathUtils.lerp(deer.neckPivot.rotation.z, nibble, Math.min(1, clampedDt * 4));
+      }
+    }
+
+    for (let r = 0; r < rabbitRigs.length; r++) {
+      const rab = rabbitRigs[r];
+      const hopPhase = (elapsed * 3.1 + rab.phaseOffset) % 1.5;
+      const isHopping = hopPhase < 0.85;
+      if (isHopping) {
+        rab.walkAngle += rab.speed * 1.45 * clampedDt;
+      }
+      const rx = rab.cx + Math.cos(rab.walkAngle) * rab.rx;
+      const rz = rab.cz + Math.sin(rab.walkAngle) * rab.rz;
+      const vx = -Math.sin(rab.walkAngle) * rab.rx;
+      const vz = Math.cos(rab.walkAngle) * rab.rz;
+      const groundY = terrainHeightAt(rx, rz);
+      const hopArc = isHopping ? Math.sin((hopPhase / 0.85) * Math.PI) : 0;
+
+      rab.root.position.set(rx, groundY + hopArc * 0.44, rz);
+      rab.root.rotation.set(0, Math.atan2(-vz, vx), hopArc * 0.25 - 0.05);
+      const earTwitch = Math.sin(elapsed * 9.5 + r * 2.1) * 0.14;
+      rab.earL.rotation.z = -0.15 + earTwitch;
+      rab.earR.rotation.z = -0.15 - earTwitch;
+    }
+
     // Village Windows & Yard Lanterns light up warmly as power arrives
     villageWindowMat.emissiveIntensity = powerArrival * 2.8;
     villageWindowMat.color.setHex(powerArrival > 0.12 ? 0xfef08a : 0x475569);
     villageLanternMat.color.setHex(powerArrival > 0.12 ? 0xfde047 : 0x64748b);
-    void _vecC;
     void _quat;
   };
 

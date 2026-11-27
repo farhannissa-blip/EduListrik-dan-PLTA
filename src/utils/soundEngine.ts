@@ -14,11 +14,15 @@ class SoundEngine {
   private waterGain: GainNode | null = null;
   private humGain: GainNode | null = null;
   private humOsc: OscillatorNode | null = null;
+  private birdMasterGain: GainNode | null = null;
+  private birdTimerId: number | null = null;
   private initialized = false;
 
   // Dedicated real voiceover audio element
   private voAudio: HTMLAudioElement | null = null;
   private voPlaying = false;
+  private explanationActive = false;
+  private birdAmbientEnabled = true;
   private lastWaterLevel = 0;
   private lastHumLevel = 0;
   private lastHumFreq = 100;
@@ -80,18 +84,105 @@ class SoundEngine {
     osc.start();
     this.humOsc = osc;
     this.humGain = humGain;
+
+    // Master gain for gentle outdoor chirping birds (instantly silenced during explanations/voiceover)
+    const birdMaster = ctx.createGain();
+    birdMaster.gain.value = 1;
+    birdMaster.connect(ctx.destination);
+    this.birdMasterGain = birdMaster;
+    this.scheduleNextBirdChirp(1100);
+  }
+
+  private canChirpNow(): boolean {
+    return (
+      !this.muted &&
+      this.birdAmbientEnabled &&
+      !this.voPlaying &&
+      !this.explanationActive &&
+      !!this.ctx &&
+      this.ctx.state === 'running' &&
+      !!this.birdMasterGain
+    );
+  }
+
+  private scheduleNextBirdChirp(delayMs?: number) {
+    if (typeof window === 'undefined') return;
+    if (this.birdTimerId !== null) {
+      window.clearTimeout(this.birdTimerId);
+    }
+    const wait = delayMs ?? 2100 + Math.random() * 2900;
+    this.birdTimerId = window.setTimeout(() => {
+      if (this.canChirpNow()) {
+        this.playBirdCall();
+      }
+      this.scheduleNextBirdChirp();
+    }, wait);
+  }
+
+  private playBirdCall() {
+    const ctx = this.ctx;
+    const master = this.birdMasterGain;
+    if (!ctx || !master || !this.canChirpNow()) return;
+
+    const now = ctx.currentTime + 0.02;
+    const pattern = Math.floor(Math.random() * 3);
+    const pitchShift = 0.92 + Math.random() * 0.22;
+
+    const triggerNote = (startOffset: number, dur: number, fStart: number, fPeak: number, fEnd: number, vol: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      const t0 = now + startOffset;
+      const tMid = t0 + dur * 0.55;
+      const t1 = t0 + dur;
+
+      osc.frequency.setValueAtTime(fStart * pitchShift, t0);
+      osc.frequency.exponentialRampToValueAtTime(fPeak * pitchShift, tMid);
+      osc.frequency.exponentialRampToValueAtTime(fEnd * pitchShift, t1);
+
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(vol, t0 + dur * 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t1);
+
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(t0);
+      osc.stop(t1 + 0.015);
+    };
+
+    if (pattern === 0) {
+      // Bright two-note whistle: "chwee-chweet!"
+      triggerNote(0.0, 0.11, 2450, 3650, 3200, 0.036);
+      triggerNote(0.16, 0.13, 2750, 4250, 3550, 0.04);
+    } else if (pattern === 1) {
+      // Delicate 3-note sunlit warble: "trr-li-li!"
+      triggerNote(0.0, 0.075, 3150, 3950, 3300, 0.032);
+      triggerNote(0.095, 0.075, 3400, 4300, 3500, 0.035);
+      triggerNote(0.19, 0.1, 3050, 3800, 2900, 0.03);
+    } else {
+      // Soft woodland call: "tee-yoo-weet!"
+      triggerNote(0.0, 0.13, 3900, 3100, 2650, 0.034);
+      triggerNote(0.19, 0.12, 2950, 4150, 3750, 0.038);
+    }
   }
 
   private applyAmbientGains() {
     if (!this.ctx || !this.waterGain || !this.humGain || !this.humOsc) return;
     const now = this.ctx.currentTime;
+    const isExplaining = this.voPlaying || this.explanationActive;
     // Automatically duck background water/hum sound when voiceover is speaking
-    const duckFactor = this.voPlaying ? 0.28 : 1.0;
-    const targetWater = this.muted ? 0 : Math.max(0, Math.min(1, this.lastWaterLevel)) * 0.04 * duckFactor;
+    const duckFactor = isExplaining ? 0.28 : 1.0;
+    const targetWater = this.muted ? 0 : Math.max(0, Math.min(1, this.lastWaterLevel)) * 0.045 * duckFactor;
     const targetHum = this.muted ? 0 : Math.max(0, Math.min(1, this.lastHumLevel)) * 0.022 * duckFactor;
     this.waterGain.gain.setTargetAtTime(targetWater, now, 0.12);
     this.humGain.gain.setTargetAtTime(targetHum, now, 0.12);
     this.humOsc.frequency.setTargetAtTime(this.lastHumFreq, now, 0.15);
+
+    // Silence bird chirping immediately whenever voiceover/explanation is playing or muted
+    if (this.birdMasterGain) {
+      const targetBird = this.muted || isExplaining || !this.birdAmbientEnabled ? 0 : 1;
+      this.birdMasterGain.gain.setTargetAtTime(targetBird, now, 0.04);
+    }
   }
 
   public setMuted(muted: boolean) {
@@ -104,6 +195,16 @@ class SoundEngine {
 
   public isMuted(): boolean {
     return this.muted;
+  }
+
+  public setExplanationActive(active: boolean) {
+    this.explanationActive = active;
+    this.applyAmbientGains();
+  }
+
+  public setBirdAmbientEnabled(enabled: boolean) {
+    this.birdAmbientEnabled = enabled;
+    this.applyAmbientGains();
   }
 
   public updateAmbient(waterLevel: number, humLevel: number, humFreq = 100) {
