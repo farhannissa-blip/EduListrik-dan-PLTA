@@ -23,6 +23,7 @@ interface SceneViewportProps {
   cameraTransitionId: number;
   onSelectAppliance: (id: ApplianceId) => void;
   onSelectPltaFocus: (focus: PltaFocusId) => void;
+  onBoyDragStart: () => void;
   onBoyToggleAppliance: (id: ApplianceId) => void;
 }
 
@@ -66,6 +67,7 @@ export function SceneViewport({
   cameraTransitionId,
   onSelectAppliance,
   onSelectPltaFocus,
+  onBoyDragStart,
   onBoyToggleAppliance,
 }: SceneViewportProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -79,6 +81,7 @@ export function SceneViewport({
     appliancePowerOn,
     onSelectAppliance,
     onSelectPltaFocus,
+    onBoyDragStart,
     onBoyToggleAppliance,
   });
   stateRef.current = {
@@ -89,6 +92,7 @@ export function SceneViewport({
     appliancePowerOn,
     onSelectAppliance,
     onSelectPltaFocus,
+    onBoyDragStart,
     onBoyToggleAppliance,
   };
 
@@ -271,6 +275,7 @@ export function SceneViewport({
           controls.enabled = false;
           cameraFlightRef.current.active = false;
           smartHomeScene.boy.startDrag();
+          stateRef.current.onBoyDragStart();
           canvas.style.cursor = 'grabbing';
           try {
             canvas.setPointerCapture(e.pointerId);

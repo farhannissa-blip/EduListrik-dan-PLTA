@@ -9,6 +9,7 @@ import {
   ApplianceId,
   CameraPreset,
   FULL_TOUR_STEPS,
+  INTERACTIVE_VOICEOVER_AUDIO,
   PLTA_CAMERAS,
   PltaFocusId,
   SceneMode,
@@ -60,6 +61,26 @@ export default function App() {
   const [voiceoverOpen, setVoiceoverOpen] = useState<boolean>(false);
   const [boyActionNotice, setBoyActionNotice] = useState<string | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
+  const prevDamOpenRef = useRef<number>(35);
+
+  const playOptionalVo = useCallback((url?: string) => {
+    if (url) {
+      soundEngine.playVoiceover(url);
+    }
+  }, []);
+
+  const getApplianceXrayVo = (id: ApplianceId): string => {
+    switch (id) {
+      case 'kulkas':
+        return INTERACTIVE_VOICEOVER_AUDIO.xrayKulkas;
+      case 'blender':
+        return INTERACTIVE_VOICEOVER_AUDIO.xrayBlender;
+      case 'kipas':
+        return INTERACTIVE_VOICEOVER_AUDIO.xrayKipas;
+      case 'speaker':
+        return INTERACTIVE_VOICEOVER_AUDIO.xraySpeaker;
+    }
+  };
 
   const currentTourStep = isTourActive ? FULL_TOUR_STEPS[tourStepIndex] ?? null : null;
 
@@ -221,18 +242,27 @@ export default function App() {
     if (nextMode === 'plta') {
       setPltaFocus('overview');
       triggerCamera(PLTA_CAMERAS.overview);
+      playOptionalVo(INTERACTIVE_VOICEOVER_AUDIO.panelPlta);
     } else {
       setSelectedAppliance(null);
       triggerCamera(SMARTHOME_OVERVIEW_CAMERA);
+      playOptionalVo(INTERACTIVE_VOICEOVER_AUDIO.panelSmartHome);
     }
   };
 
   const handleChangeDamOpen = (val: number) => {
     soundEngine.unlock();
     if (isTourActive) stopTour();
+    const prev = prevDamOpenRef.current;
+    prevDamOpenRef.current = val;
     setDamOpen(val);
     if (val >= 25) {
       markExplored('plta');
+    }
+    if (val === 0 && prev > 0) {
+      playOptionalVo(INTERACTIVE_VOICEOVER_AUDIO.damClosed);
+    } else if (val >= 75 && prev < 75) {
+      playOptionalVo(INTERACTIVE_VOICEOVER_AUDIO.damFullOpen);
     }
   };
 
@@ -243,8 +273,16 @@ export default function App() {
       if (isTourActive) stopTour();
       setPltaFocus(focus);
       triggerCamera(PLTA_CAMERAS[focus]);
+      const focusVoMap: Record<PltaFocusId, string | undefined> = {
+        overview: INTERACTIVE_VOICEOVER_AUDIO.pltaOverview,
+        dam: INTERACTIVE_VOICEOVER_AUDIO.pltaDam,
+        turbine: INTERACTIVE_VOICEOVER_AUDIO.pltaTurbine,
+        sutet: INTERACTIVE_VOICEOVER_AUDIO.pltaSutet,
+        village: INTERACTIVE_VOICEOVER_AUDIO.pltaVillage,
+      };
+      playOptionalVo(focusVoMap[focus]);
     },
-    [isTourActive, stopTour, triggerCamera]
+    [isTourActive, stopTour, triggerCamera, playOptionalVo]
   );
 
   const handleSelectAppliance = useCallback(
@@ -257,27 +295,45 @@ export default function App() {
         soundEngine.playXrayToggle(true);
         triggerCamera(APPLIANCE_SPECS[id].camera);
         markExplored(id);
+        playOptionalVo(getApplianceXrayVo(id));
       } else {
         soundEngine.playClick();
         triggerCamera(SMARTHOME_OVERVIEW_CAMERA);
+        playOptionalVo(INTERACTIVE_VOICEOVER_AUDIO.smartHomeAllRooms);
       }
     },
-    [isTourActive, stopTour, triggerCamera, markExplored]
+    [isTourActive, stopTour, triggerCamera, markExplored, playOptionalVo]
   );
 
   const handleToggleXray = () => {
     soundEngine.unlock();
     setXrayEnabled((prev) => {
-      soundEngine.playXrayToggle(!prev);
-      return !prev;
+      const next = !prev;
+      soundEngine.playXrayToggle(next);
+      if (!next) {
+        playOptionalVo(INTERACTIVE_VOICEOVER_AUDIO.xrayOff);
+      } else if (selectedAppliance) {
+        playOptionalVo(getApplianceXrayVo(selectedAppliance));
+      }
+      return next;
     });
   };
 
   const handleToggleAppliancePower = (id: ApplianceId) => {
     soundEngine.unlock();
     soundEngine.playClick();
-    setAppliancePowerOn((prev) => ({ ...prev, [id]: !prev[id] }));
+    setAppliancePowerOn((prev) => {
+      const nextOn = !prev[id];
+      playOptionalVo(nextOn ? INTERACTIVE_VOICEOVER_AUDIO.boyTurnOn : INTERACTIVE_VOICEOVER_AUDIO.boyTurnOff);
+      return { ...prev, [id]: nextOn };
+    });
   };
+
+  const handleBoyDragStart = useCallback(() => {
+    soundEngine.unlock();
+    if (isTourActive) stopTour();
+    playOptionalVo(INTERACTIVE_VOICEOVER_AUDIO.boyPickUp);
+  }, [isTourActive, stopTour, playOptionalVo]);
 
   const handleBoyToggleAppliance = useCallback(
     (id: ApplianceId) => {
@@ -289,6 +345,7 @@ export default function App() {
       setAppliancePowerOn((prev) => {
         const nextOn = !prev[id];
         soundEngine.playXrayToggle(nextOn);
+        playOptionalVo(nextOn ? INTERACTIVE_VOICEOVER_AUDIO.boyTurnOn : INTERACTIVE_VOICEOVER_AUDIO.boyTurnOff);
         const name = APPLIANCE_SPECS[id].name;
         setBoyActionNotice(
           nextOn
@@ -304,7 +361,7 @@ export default function App() {
         return { ...prev, [id]: nextOn };
       });
     },
-    [isTourActive, stopTour, markExplored]
+    [isTourActive, stopTour, markExplored, playOptionalVo]
   );
 
   const handleToggleTour = () => {
@@ -355,6 +412,7 @@ export default function App() {
     setQuizFocusTarget(target);
     setQuizSessionKey((k) => k + 1);
     setQuizOpen(true);
+    playOptionalVo(INTERACTIVE_VOICEOVER_AUDIO.panelQuiz);
   };
 
   const handleOpenVoiceover = () => {
@@ -377,6 +435,7 @@ export default function App() {
         cameraTransitionId={cameraTransitionId}
         onSelectAppliance={handleSelectAppliance}
         onSelectPltaFocus={handleSelectPltaFocus}
+        onBoyDragStart={handleBoyDragStart}
         onBoyToggleAppliance={handleBoyToggleAppliance}
       />
 

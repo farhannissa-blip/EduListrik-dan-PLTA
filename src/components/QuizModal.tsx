@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Award, CheckCircle2, ChevronRight, RotateCcw, X, XCircle } from 'lucide-react';
-import { ApplianceId, QUIZ_QUESTIONS, QuizQuestion, SceneMode } from '../data/curriculum';
+import {
+  ApplianceId,
+  INTERACTIVE_VOICEOVER_AUDIO,
+  QUIZ_QUESTIONS,
+  QuizQuestion,
+  SceneMode,
+} from '../data/curriculum';
 import { soundEngine } from '../utils/soundEngine';
 
 interface QuizModalProps {
@@ -49,10 +55,15 @@ export function QuizModal({
     setSelectedOpt(idx);
     const updated = { ...answers, [currentQ.id]: idx };
     setAnswers(updated);
-    soundEngine.playQuizFeedback(idx === currentQ.correctIndex);
+    const correct = idx === currentQ.correctIndex;
+    soundEngine.playQuizFeedback(correct);
+    soundEngine.playVoiceover(
+      correct ? INTERACTIVE_VOICEOVER_AUDIO.quizCorrect : INTERACTIVE_VOICEOVER_AUDIO.quizWrong
+    );
   };
 
   const handleNext = () => {
+    soundEngine.stopVoiceover();
     soundEngine.playClick();
     if (currentIdx + 1 < questions.length) {
       setCurrentIdx((i) => i + 1);
@@ -68,12 +79,18 @@ export function QuizModal({
   };
 
   const handleRestart = (nextFilter: 'all' | SceneMode = filterMode) => {
+    soundEngine.stopVoiceover();
     soundEngine.playClick();
     setFilterMode(nextFilter);
     setCurrentIdx(0);
     setSelectedOpt(null);
     setAnswers({});
     setFinished(false);
+  };
+
+  const handleClose = () => {
+    soundEngine.stopVoiceover();
+    onClose();
   };
 
   const correctTotal = questions.reduce(
@@ -100,7 +117,7 @@ export function QuizModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Tutup Kuis"
             className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
           >
@@ -169,7 +186,7 @@ export function QuizModal({
                 </button>
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={handleClose}
                   className="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-semibold cursor-pointer"
                 >
                   Kembali ke Scene 3D

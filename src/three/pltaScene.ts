@@ -21,18 +21,36 @@ const _color = new THREE.Color();
 function terrainHeightAt(x: number, z: number): number {
   const riverDist = Math.abs(z - Math.sin(x * 0.08) * 1.6);
   const backRidge = Math.max(0, -z - 8) * 0.55 + Math.sin(x * 0.14) * Math.max(0, -z - 6) * 0.14;
-  const frontHills = Math.max(0, z - 11) * 0.35 * (0.65 + 0.35 * Math.cos(x * 0.12));
+  const frontHills = Math.max(0, z - 21) * 0.34 * (0.65 + 0.35 * Math.cos(x * 0.12));
 
+  // Upstream reservoir basin (x < -11.5): deep carved 3D underwater bed (y ~ 0.35)
+  // framed by tall back mountains (z < -8.6) and an open front cutaway terrace (z > 8.6)
+  // so the full 7.25m-deep 3D volume of water inside the dam is clearly visible!
   if (x < -11.5) {
-    const bankElevation = Math.max(0, riverDist - 6.5) * 0.72;
-    return 3.2 + bankElevation + backRidge * 0.75 + frontHills * 0.65;
+    const farUpstreamSlope = Math.max(0, -45 - x) * 0.18;
+    if (z < -8.6) {
+      const backBank = (-8.6 - z) * 0.78;
+      return 0.45 + backBank + backRidge * 0.75 + farUpstreamSlope * 0.6;
+    }
+    if (z <= 8.65) {
+      const bedUndulation = Math.sin(x * 0.18) * Math.cos(z * 0.24) * 0.18;
+      return Math.max(0.2, 0.38 + bedUndulation + farUpstreamSlope);
+    }
+    // Open sunlit valley apron in front of the 3D reservoir cutaway glass wall
+    return 0.38 + frontHills * 0.8 + farUpstreamSlope * 0.45;
   }
 
+  // Dam foundation transition zone (-11.5 <= x < -7.5)
   if (x >= -11.5 && x < -7.5) {
     const t = (x + 11.5) / 4.0;
-    const valleyFloor = THREE.MathUtils.lerp(3.2, 0.2, t);
-    const bankSlope = Math.max(0, riverDist - 5.2) * (0.72 - t * 0.25);
-    return valleyFloor + bankSlope + backRidge * 0.8 + frontHills * 0.5;
+    if (z < -8.6) {
+      const backBank = (-8.6 - z) * 0.78;
+      return 0.45 + backBank + backRidge * 0.8;
+    }
+    if (z <= 8.65) {
+      return THREE.MathUtils.lerp(0.35, 0.18, t);
+    }
+    return 0.42 + frontHills * 0.7;
   }
 
   const riverCut = riverDist < 3.4 ? -0.55 * (1 - riverDist / 3.4) : 0;
@@ -284,7 +302,9 @@ export function createPltaScene(
     const h = terrainHeightAt(x, z);
     posAttr.setY(i, h);
 
-    if (h < 0.7) {
+    if (x < -11.4 && z > -8.9 && z < 8.9 && h < 3.2) {
+      _color.setHex(0x1b4d5c); // deep submerged wet reservoir bed
+    } else if (h < 0.7) {
       _color.setHex(0x8c8778); // sunlit river gravel
     } else if (h < 4.5) {
       _color.setHex(0x74b354); // bright sunlit valley meadow
@@ -315,29 +335,523 @@ export function createPltaScene(
   group.add(terrainMesh);
 
   // =========================================================================
-  // 2. SUNLIT RESERVOIR LAKE + DOWNSTREAM RIVER (Fast MeshStandardMaterial)
+  // 2. DEEP 3D VOLUMETRIC RESERVOIR WATER + CUTAWAY AQUARIUM + RIVER
   // =========================================================================
-  const waterMat = trackMat(
+  const waterSurfaceMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x0ea5e9,
-      roughness: 0.16,
-      metalness: 0.15,
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.14,
+      roughness: 0.14,
+      metalness: 0.18,
       bumpMap: textures.waterBump,
-      bumpScale: 0.1,
+      bumpScale: 0.11,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.58,
+      depthWrite: false,
+      side: THREE.DoubleSide,
     })
   );
 
-  const reservoirGeo = trackGeo(new THREE.PlaneGeometry(46, 28, 12, 8));
-  reservoirGeo.rotateX(-Math.PI / 2);
-  const reservoirMesh = new THREE.Mesh(reservoirGeo, waterMat);
-  reservoirMesh.position.set(-34, 7.6, 0);
-  reservoirMesh.receiveShadow = enableShadows;
-  group.add(reservoirMesh);
+  // Vertex-colored 3D volumetric underwater material (bright aqua at surface -> deep sapphire at bottom)
+  const reservoirDepthMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      emissive: 0x075985,
+      emissiveIntensity: 0.28,
+      roughness: 0.18,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+  );
 
-  const riverGeo = trackGeo(new THREE.PlaneGeometry(54, 6.2, 18, 4));
-  riverGeo.rotateX(-Math.PI / 2);
+  // Deep translucent side-wall material for downstream plunge pool & river
+  const waterVolumeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x0369a1,
+      emissive: 0x0c4a6e,
+      emissiveIntensity: 0.25,
+      roughness: 0.22,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.82,
+      side: THREE.DoubleSide,
+    })
+  );
+
+  // 2A. Single Seamless 3D Volumetric Reservoir Body (x = -66 to sloped dam wall, y = 0.35 to 7.60, z = -8.65 to +8.65)
+  // Sheared on +X to hug the exact concrete dam upstream face with zero gap, with smooth 6-tier vertical depth gradient!
+  const resWidth = 54.0;
+  const resHeight = 7.25;
+  const resDepth = 17.3;
+  const resCenterX = -39.0;
+  const reservoirBodyGeo = trackGeo(new THREE.BoxGeometry(resWidth, resHeight, resDepth, 1, 6, 1));
+  const resPos = reservoirBodyGeo.attributes.position;
+  const resColors = new Float32Array(resPos.count * 3);
+  const topWaterColor = new THREE.Color(0x7dd3fc);
+  const midWaterColor = new THREE.Color(0x0284c7);
+  const deepWaterColor = new THREE.Color(0x083344);
+
+  for (let i = 0; i < resPos.count; i++) {
+    const vx = resPos.getX(i);
+    const vy = resPos.getY(i); // -resHeight/2 .. +resHeight/2
+    const yNorm = THREE.MathUtils.clamp((vy + resHeight * 0.5) / resHeight, 0, 1);
+
+    // Match the sloped upstream face of damBody (x = -13.02 at base to x = -11.98 at water top)
+    if (vx > 0) {
+      const worldDamFaceX = THREE.MathUtils.lerp(-13.02, -11.98, yNorm);
+      resPos.setX(i, worldDamFaceX - resCenterX);
+    } else {
+      resPos.setX(i, -66.0 - resCenterX);
+    }
+
+    if (yNorm > 0.55) {
+      _color.lerpColors(midWaterColor, topWaterColor, (yNorm - 0.55) / 0.45);
+    } else {
+      _color.lerpColors(deepWaterColor, midWaterColor, yNorm / 0.55);
+    }
+    resColors[i * 3] = _color.r;
+    resColors[i * 3 + 1] = _color.g;
+    resColors[i * 3 + 2] = _color.b;
+  }
+  reservoirBodyGeo.setAttribute('color', new THREE.BufferAttribute(resColors, 3));
+  reservoirBodyGeo.computeVertexNormals();
+
+  // Hide BoxGeometry's +Y face so the rippled sunlit reservoirTopSurface renders cleanly with no double-alpha cloudiness
+  const skipTopMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
+  const reservoirVolume = new THREE.Mesh(reservoirBodyGeo, [
+    reservoirDepthMat, // +X (against sloped dam inner wall)
+    reservoirDepthMat, // -X (far upstream)
+    skipTopMat, // +Y (handled by rippled reservoirTopSurface below)
+    reservoirDepthMat, // -Y (underwater basin floor tint)
+    reservoirDepthMat, // +Z (front 3D cutaway depth cross-section)
+    reservoirDepthMat, // -Z (back mountain bank)
+  ]);
+  reservoirVolume.position.set(resCenterX, 0.35 + resHeight * 0.5, 0);
+  reservoirVolume.renderOrder = 1;
+  group.add(reservoirVolume);
+
+  // 2B. Shimmering Sunlit Top Water Surface (translucent so deep 3D water, rocks & currents remain visible beneath!)
+  const reservoirTopSurface = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(54.02, resDepth, 18, 8)),
+    waterSurfaceMat
+  );
+  reservoirTopSurface.rotation.x = -Math.PI / 2;
+  reservoirTopSurface.position.set(-39.0, 7.6, 0);
+  reservoirTopSurface.renderOrder = 2;
+  group.add(reservoirTopSurface);
+
+  // 2C. Architectural Cutaway Frame & Crystal Acrylic Pane on Front Side (z = +8.72)
+  // Frames the 7.25m-deep 3D water cross-section like an engineering museum diorama
+  const cutawayConcreteMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82, metalness: 0.12 })
+  );
+  const cutawaySteelMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.32, metalness: 0.78 })
+  );
+  const cutawayCurb = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(34.2, 0.55, 0.45)), cutawayConcreteMat);
+  cutawayCurb.position.set(-29.1, 0.35, 8.78);
+  group.add(cutawayCurb);
+
+  const cutawayTopRail = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(34.0, 0.22, 0.26)), cutawaySteelMat);
+  cutawayTopRail.position.set(-29.0, 7.82, 8.76);
+  group.add(cutawayTopRail);
+
+  const mullionInst = new THREE.InstancedMesh(
+    trackGeo(new THREE.BoxGeometry(0.24, 7.55, 0.24)),
+    cutawaySteelMat,
+    4
+  );
+  [-45.9, -35.5, -24.5, -13.15].forEach((mx, idx) => {
+    _dummy.position.set(mx, 4.1, 8.76);
+    _dummy.rotation.set(0, 0, 0);
+    _dummy.scale.set(1, 1, 1);
+    _dummy.updateMatrix();
+    mullionInst.setMatrixAt(idx, _dummy.matrix);
+  });
+  mullionInst.instanceMatrix.needsUpdate = true;
+  mullionInst.computeBoundingSphere();
+  group.add(mullionInst);
+
+  const cutawayGlass = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(33.2, 7.35)),
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe,
+        roughness: 0.08,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+      })
+    )
+  );
+  cutawayGlass.position.set(-29.4, 4.05, 8.74);
+  cutawayGlass.renderOrder = 3;
+  group.add(cutawayGlass);
+
+  // 2D. Submerged 3D Details Inside Reservoir (Depth Gauge, Penstock Intake Grille, Rocks, Sunlight Shafts)
+  // Water-level depth gauge ticks on the submerged inner dam wall (visible right through the 3D water!)
+  const gaugeTickInst = new THREE.InstancedMesh(
+    trackGeo(new THREE.BoxGeometry(0.18, 0.14, 0.72)),
+    trackMat(new THREE.MeshBasicMaterial({ color: 0xfef08a })),
+    7
+  );
+  for (let m = 0; m < 7; m++) {
+    const gy = 1.2 + m * 0.96;
+    const yNorm = THREE.MathUtils.clamp((gy - 0.35) / resHeight, 0, 1);
+    const gx = THREE.MathUtils.lerp(-13.06, -12.02, yNorm);
+    _dummy.position.set(gx, gy, 7.6);
+    _dummy.rotation.set(0, 0, 0);
+    _dummy.scale.set(1, 1, m % 2 === 0 ? 1.25 : 0.75);
+    _dummy.updateMatrix();
+    gaugeTickInst.setMatrixAt(m, _dummy.matrix);
+  }
+  gaugeTickInst.instanceMatrix.needsUpdate = true;
+  gaugeTickInst.computeBoundingSphere();
+  group.add(gaugeTickInst);
+
+  // Submerged Penstock Intake Funnel & Steel Trash-Rack Grille on inner dam wall (connects to penstock pipe!)
+  const intakeGroup = new THREE.Group();
+  intakeGroup.position.set(-12.35, 5.15, 1.3);
+  const intakeBell = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(1.15, 0.78, 1.35, 14)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.75 }))
+  );
+  intakeBell.rotation.z = Math.PI / 2;
+  const intakeDarkCore = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.92, 0.68, 1.4, 12)),
+    trackMat(new THREE.MeshBasicMaterial({ color: 0x082f49 }))
+  );
+  intakeDarkCore.rotation.z = Math.PI / 2;
+  intakeGroup.add(intakeBell, intakeDarkCore);
+
+  const trashBarGeo = trackGeo(new THREE.BoxGeometry(0.08, 2.0, 0.08));
+  for (let b = -3; b <= 3; b++) {
+    const bar = new THREE.Mesh(trashBarGeo, cutawaySteelMat);
+    bar.position.set(-0.68, 0, b * 0.28);
+    intakeGroup.add(bar);
+  }
+  group.add(intakeGroup);
+
+  // Submerged Riverbed Boulders on the deep reservoir bed (14 instanced rocks)
+  const rockInst = new THREE.InstancedMesh(
+    trackGeo(new THREE.DodecahedronGeometry(0.75, 0)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x335c67, roughness: 0.92, metalness: 0.05 })),
+    14
+  );
+  const rockCoords: [number, number, number, number][] = [
+    [-16.5, 0.55, 5.8, 1.1],
+    [-19.2, 0.5, 2.2, 0.85],
+    [-22.8, 0.62, 6.4, 1.35],
+    [-26.0, 0.48, -1.5, 1.0],
+    [-29.5, 0.58, 4.9, 1.2],
+    [-33.4, 0.52, 6.9, 0.95],
+    [-36.8, 0.6, 1.2, 1.4],
+    [-40.5, 0.55, 5.2, 1.15],
+    [-18.0, 0.5, -4.8, 1.05],
+    [-24.2, 0.58, -5.5, 1.25],
+    [-31.8, 0.52, -3.2, 0.9],
+    [-38.5, 0.62, -5.8, 1.3],
+    [-43.2, 0.56, 3.0, 1.0],
+    [-14.8, 0.48, -1.2, 0.8],
+  ];
+  rockCoords.forEach(([rx, ry, rz, rs], idx) => {
+    _dummy.position.set(rx, ry, rz);
+    _dummy.rotation.set(idx * 0.7, idx * 1.3, idx * 0.4);
+    _dummy.scale.set(rs * 1.2, rs * 0.55, rs);
+    _dummy.updateMatrix();
+    rockInst.setMatrixAt(idx, _dummy.matrix);
+  });
+  rockInst.instanceMatrix.needsUpdate = true;
+  rockInst.computeBoundingSphere();
+  group.add(rockInst);
+
+  // 2D-2. 3 Animated 3D Aquatic Creatures Swimming Inside the Deep Dam Reservoir
+  // Built facing +X in local space so Math.atan2(-vz, vx) aligns their heading naturally along curved swim paths.
+  const eyeWhiteMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const eyePupilMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+  const eyeWhiteGeo = trackGeo(new THREE.SphereGeometry(0.085, 8, 6));
+  const eyePupilGeo = trackGeo(new THREE.SphereGeometry(0.052, 8, 6));
+
+  // Creature 1: Ikan Mas / Koi Oranye-Putih (Upper-mid reservoir)
+  const koiFish = new THREE.Group();
+  const koiOrangeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xf97316,
+      emissive: 0x9a3412,
+      emissiveIntensity: 0.28,
+      roughness: 0.32,
+      metalness: 0.08,
+    })
+  );
+  const koiCreamMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffedd5,
+      emissive: 0xfdba74,
+      emissiveIntensity: 0.22,
+      roughness: 0.35,
+      metalness: 0.05,
+    })
+  );
+  const koiBody = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.5, 12, 10)), koiOrangeMat);
+  koiBody.scale.set(1.95, 0.72, 0.56);
+  const koiPatch1 = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.32, 10, 8)), koiCreamMat);
+  koiPatch1.scale.set(1.35, 0.62, 0.62);
+  koiPatch1.position.set(0.12, 0.14, 0);
+  const koiDorsal = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.24, 0.52, 5)), koiCreamMat);
+  koiDorsal.scale.set(1.6, 1.0, 0.22);
+  koiDorsal.position.set(-0.05, 0.44, 0);
+  koiDorsal.rotation.z = 0.42;
+  const koiFinGeo = trackGeo(new THREE.ConeGeometry(0.18, 0.44, 5));
+  const koiFinL = new THREE.Mesh(koiFinGeo, koiCreamMat);
+  koiFinL.scale.set(0.9, 1.0, 0.25);
+  koiFinL.position.set(0.18, -0.14, -0.32);
+  koiFinL.rotation.set(-0.95, 0, 0.55);
+  const koiFinR = new THREE.Mesh(koiFinGeo, koiCreamMat);
+  koiFinR.scale.set(0.9, 1.0, 0.25);
+  koiFinR.position.set(0.18, -0.14, 0.32);
+  koiFinR.rotation.set(0.95, 0, 0.55);
+
+  const koiTailPivot = new THREE.Group();
+  koiTailPivot.position.set(-0.88, 0, 0);
+  const koiTailTop = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.24, 0.62, 5)), koiCreamMat);
+  koiTailTop.scale.set(1.0, 1.0, 0.22);
+  koiTailTop.position.set(-0.24, 0.14, 0);
+  koiTailTop.rotation.z = Math.PI * 0.68;
+  const koiTailBot = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.22, 0.56, 5)), koiOrangeMat);
+  koiTailBot.scale.set(1.0, 1.0, 0.22);
+  koiTailBot.position.set(-0.22, -0.14, 0);
+  koiTailBot.rotation.z = Math.PI * 0.34;
+  koiTailPivot.add(koiTailTop, koiTailBot);
+
+  for (const side of [-1, 1]) {
+    const ew = new THREE.Mesh(eyeWhiteGeo, eyeWhiteMat);
+    ew.position.set(0.66, 0.08, side * 0.19);
+    const ep = new THREE.Mesh(eyePupilGeo, eyePupilMat);
+    ep.position.set(0.71, 0.08, side * 0.23);
+    koiFish.add(ew, ep);
+  }
+  koiFish.add(koiBody, koiPatch1, koiDorsal, koiFinL, koiFinR, koiTailPivot);
+  koiFish.scale.setScalar(1.12);
+  group.add(koiFish);
+
+  // Creature 2: Kura-Kura Air Tawar (Mid-depth reservoir cruiser)
+  const waterTurtle = new THREE.Group();
+  const turtleShellMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x16a34a,
+      emissive: 0x14532d,
+      emissiveIntensity: 0.3,
+      roughness: 0.45,
+      metalness: 0.06,
+    })
+  );
+  const turtleSkinMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x84cc16,
+      emissive: 0x3f6212,
+      emissiveIntensity: 0.22,
+      roughness: 0.52,
+      metalness: 0.04,
+    })
+  );
+  const turtleBellyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0x854d0e,
+      emissiveIntensity: 0.2,
+      roughness: 0.5,
+      metalness: 0.04,
+    })
+  );
+  const turtleDome = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.68, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.54)),
+    turtleShellMat
+  );
+  turtleDome.scale.set(1.25, 0.68, 0.98);
+  turtleDome.position.y = -0.02;
+  const turtleRim = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.69, 0.64, 0.14, 12)), turtleBellyMat);
+  turtleRim.scale.set(1.26, 1.0, 0.99);
+  turtleRim.position.y = -0.08;
+  const turtleNeck = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.17, 0.42, 8)), turtleSkinMat);
+  turtleNeck.rotation.z = -Math.PI / 2 + 0.18;
+  turtleNeck.position.set(0.84, 0.02, 0);
+  const turtleHead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.24, 10, 8)), turtleSkinMat);
+  turtleHead.scale.set(1.22, 0.92, 0.95);
+  turtleHead.position.set(1.08, 0.08, 0);
+  for (const side of [-1, 1]) {
+    const ew = new THREE.Mesh(eyeWhiteGeo, eyeWhiteMat);
+    ew.scale.setScalar(0.82);
+    ew.position.set(1.2, 0.14, side * 0.16);
+    const ep = new THREE.Mesh(eyePupilGeo, eyePupilMat);
+    ep.scale.setScalar(0.82);
+    ep.position.set(1.25, 0.14, side * 0.19);
+    waterTurtle.add(ew, ep);
+  }
+  const turtleTail = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.09, 0.34, 5)), turtleSkinMat);
+  turtleTail.rotation.z = Math.PI / 2;
+  turtleTail.position.set(-0.96, -0.05, 0);
+
+  const flipperGeo = trackGeo(new THREE.SphereGeometry(0.28, 8, 6));
+  const makeFlipper = (px: number, pz: number, sx: number, sz: number) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(px, -0.08, pz);
+    const mesh = new THREE.Mesh(flipperGeo, turtleSkinMat);
+    mesh.scale.set(sx, 0.24, sz);
+    mesh.position.set(0.1, 0, Math.sign(pz) * 0.26);
+    pivot.add(mesh);
+    return pivot;
+  };
+  const turtleFlipFL = makeFlipper(0.45, -0.52, 0.85, 1.45);
+  const turtleFlipFR = makeFlipper(0.45, 0.52, 0.85, 1.45);
+  const turtleFlipBL = makeFlipper(-0.5, -0.46, 0.72, 1.1);
+  const turtleFlipBR = makeFlipper(-0.5, 0.46, 0.72, 1.1);
+
+  waterTurtle.add(
+    turtleDome,
+    turtleRim,
+    turtleNeck,
+    turtleHead,
+    turtleTail,
+    turtleFlipFL,
+    turtleFlipFR,
+    turtleFlipBL,
+    turtleFlipBR
+  );
+  waterTurtle.scale.setScalar(1.06);
+  group.add(waterTurtle);
+
+  // Creature 3: Ikan Tropis Kuning-Merah (Deep bottom cruiser near submerged rocks)
+  const tropicalFish = new THREE.Group();
+  const tropYellowMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      emissive: 0xa16207,
+      emissiveIntensity: 0.3,
+      roughness: 0.3,
+      metalness: 0.1,
+    })
+  );
+  const tropCoralMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0x991b1b,
+      emissiveIntensity: 0.26,
+      roughness: 0.35,
+      metalness: 0.08,
+    })
+  );
+  const tropStripeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.4, metalness: 0.1 })
+  );
+  const tropBody = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.46, 12, 10)), tropYellowMat);
+  tropBody.scale.set(1.62, 1.06, 0.42);
+  const stripeGeo = trackGeo(new THREE.TorusGeometry(0.42, 0.055, 6, 14));
+  const stripe1 = new THREE.Mesh(stripeGeo, tropStripeMat);
+  stripe1.rotation.y = Math.PI / 2;
+  stripe1.scale.set(0.44, 1.08, 1.0);
+  stripe1.position.set(0.14, 0, 0);
+  const stripe2 = new THREE.Mesh(stripeGeo, tropStripeMat);
+  stripe2.rotation.y = Math.PI / 2;
+  stripe2.scale.set(0.4, 0.96, 1.0);
+  stripe2.position.set(-0.22, 0, 0);
+
+  const tropDorsal = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.28, 0.62, 5)), tropCoralMat);
+  tropDorsal.scale.set(1.5, 1.0, 0.2);
+  tropDorsal.position.set(-0.1, 0.56, 0);
+  tropDorsal.rotation.z = 0.48;
+  const tropVentral = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.22, 0.46, 5)), tropCoralMat);
+  tropVentral.scale.set(1.3, 1.0, 0.2);
+  tropVentral.position.set(-0.12, -0.5, 0);
+  tropVentral.rotation.z = Math.PI - 0.48;
+
+  const tropTailPivot = new THREE.Group();
+  tropTailPivot.position.set(-0.72, 0, 0);
+  const tropTail = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.36, 0.62, 5)), tropCoralMat);
+  tropTail.scale.set(1.0, 1.0, 0.2);
+  tropTail.position.set(-0.24, 0, 0);
+  tropTail.rotation.z = -Math.PI / 2;
+  tropTailPivot.add(tropTail);
+
+  for (const side of [-1, 1]) {
+    const ew = new THREE.Mesh(eyeWhiteGeo, eyeWhiteMat);
+    ew.scale.setScalar(0.9);
+    ew.position.set(0.48, 0.11, side * 0.16);
+    const ep = new THREE.Mesh(eyePupilGeo, eyePupilMat);
+    ep.scale.setScalar(0.9);
+    ep.position.set(0.53, 0.11, side * 0.2);
+    tropicalFish.add(ew, ep);
+  }
+  tropicalFish.add(tropBody, stripe1, stripe2, tropDorsal, tropVentral, tropTailPivot);
+  tropicalFish.scale.setScalar(1.08);
+  group.add(tropicalFish);
+
+  // Subtle Volumetric Underwater Sunlight Shafts suspended inside the 3D reservoir depth
+  const lightShaftMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.13,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+  );
+  const lightShafts: THREE.Mesh[] = [];
+  [-19, -29, -39].forEach((sx, idx) => {
+    const shaft = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.2, 7.1)), lightShaftMat);
+    shaft.position.set(sx, 4.0, 2.8 - idx * 2.1);
+    shaft.rotation.z = -0.22;
+    shaft.rotation.y = 0.12;
+    shaft.renderOrder = 2;
+    group.add(shaft);
+    lightShafts.push(shaft);
+  });
+
+  // Animated 3D Underwater Current Streaks & Rising Bubbles inside the dam reservoir (1 InstancedMesh!)
+  const underwaterParticleCount = 42;
+  const underwaterParticles = new THREE.InstancedMesh(
+    trackGeo(new THREE.SphereGeometry(0.16, 6, 6)),
+    trackMat(
+      new THREE.MeshBasicMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.72,
+      })
+    ),
+    underwaterParticleCount
+  );
+  underwaterParticles.frustumCulled = false;
+  underwaterParticles.renderOrder = 2;
+  group.add(underwaterParticles);
+
+  // 2E. 3D Plunge Pool Basin at the foot of the spillway (full depth water under waterfall)
+  const plungePoolWater = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(7.2, 1.35, 6.8)),
+    [waterVolumeMat, waterVolumeMat, waterSurfaceMat, waterVolumeMat, waterVolumeMat, waterVolumeMat]
+  );
+  plungePoolWater.position.set(-6.2, -0.1, 0);
+  group.add(plungePoolWater);
+
+  // Animated foamy splash ring in plunge pool (scales up when sluice gate opens)
+  const splashFoamMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+    })
+  );
+  const splashFoam = new THREE.Mesh(trackGeo(new THREE.RingGeometry(0.7, 2.3, 20)), splashFoamMat);
+  splashFoam.rotation.x = -Math.PI / 2;
+  splashFoam.position.set(-5.8, 0.61, 0);
+  group.add(splashFoam);
+
+  // 2F. 3D Downstream River Volume (extruded depth so riverbed never looks hollow from the side)
+  const riverGeo = trackGeo(new THREE.BoxGeometry(54, 1.25, 6.2, 18, 1, 2));
   const riverPos = riverGeo.attributes.position;
   for (let i = 0; i < riverPos.count; i++) {
     const rx = riverPos.getX(i) + 17;
@@ -345,8 +859,15 @@ export function createPltaScene(
     riverPos.setZ(i, rz + Math.sin(rx * 0.08) * 1.6);
   }
   riverGeo.computeVertexNormals();
-  const riverMesh = new THREE.Mesh(riverGeo, waterMat);
-  riverMesh.position.set(17, 0.55, 0);
+  const riverMesh = new THREE.Mesh(riverGeo, [
+    waterVolumeMat,
+    waterVolumeMat,
+    waterSurfaceMat,
+    waterVolumeMat,
+    waterVolumeMat,
+    waterVolumeMat,
+  ]);
+  riverMesh.position.set(17, -0.05, 0);
   riverMesh.receiveShadow = enableShadows;
   group.add(riverMesh);
 
@@ -456,8 +977,9 @@ export function createPltaScene(
       opacity: 0.0,
     })
   );
-  const spillwayFlow = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.8, 0.32, 3.7)), spillwayFlowMat);
-  spillwayFlow.position.set(-7.9, 4.0, 0);
+  // Thicker 3D cascading water volume sliding down the spillway chute into the plunge pool
+  const spillwayFlow = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.8, 0.65, 3.8)), spillwayFlowMat);
+  spillwayFlow.position.set(-7.55, 3.65, 0);
   spillwayFlow.rotation.z = -0.92;
   damGroup.add(spillwayFlow);
 
@@ -790,11 +1312,12 @@ export function createPltaScene(
     const tx = Math.cos(angle) * radius + 2;
     const tz = Math.sin(angle) * radius * 0.85;
     const inReservoir = tx < -10.5 && Math.abs(tz) < 9.5;
+    const inCutawayFront = tx > -47 && tx < -7 && tz >= 8.0 && tz < 19.5;
     const inRiver = tx > -12 && Math.abs(tz - Math.sin(tx * 0.08) * 1.6) < 4.5;
     const inDamZone = tx > -13 && tx < 1 && Math.abs(tz) < 9.5;
     const inVillage = tx > 12.5 && tx < 25 && Math.abs(tz) < 8.2;
     const inSutet = Math.hypot(tx - 4.5, tz + 2.2) < 3.2 || Math.hypot(tx - 11.8, tz + 1.5) < 3.2;
-    if (!inReservoir && !inRiver && !inDamZone && !inVillage && !inSutet) {
+    if (!inReservoir && !inCutawayFront && !inRiver && !inDamZone && !inVillage && !inSutet) {
       treePositions.push({
         x: tx,
         y: terrainHeightAt(tx, tz),
@@ -872,6 +1395,8 @@ export function createPltaScene(
   let turbineAngle = 0;
   let pulsePhase = 0;
   let waterPhase = 0;
+  let creaturePhase = 0;
+  let underwaterFlowPhase = 0;
   let powerArrival = 0;
 
   const update = (dt: number, elapsed: number, damOpen: number) => {
@@ -884,8 +1409,11 @@ export function createPltaScene(
     textures.waterBump.offset.x = (elapsed * (0.08 + smoothOpen * 0.35)) % 1;
     textures.waterBump.offset.y = (elapsed * 0.04) % 1;
 
-    spillwayFlowMat.opacity = smoothOpen > 0.02 ? THREE.MathUtils.clamp(0.2 + smoothOpen * 0.72, 0, 0.92) : 0;
-    spillwayFlow.scale.y = 0.4 + smoothOpen * 1.1;
+    spillwayFlowMat.opacity = smoothOpen > 0.02 ? THREE.MathUtils.clamp(0.24 + smoothOpen * 0.68, 0, 0.92) : 0;
+    spillwayFlow.scale.y = 0.35 + smoothOpen * 0.95;
+
+    splashFoamMat.opacity = smoothOpen > 0.04 ? smoothOpen * (0.45 + 0.18 * Math.sin(elapsed * 7)) : 0;
+    splashFoam.scale.setScalar(0.65 + smoothOpen * 0.55 + Math.sin(elapsed * 5) * 0.08);
 
     const angularSpeed = smoothOpen * 11.5;
     turbineAngle += angularSpeed * clampedDt;
@@ -893,6 +1421,92 @@ export function createPltaScene(
     genRotor.rotation.x = turbineAngle * 1.4;
     genGlowMat.opacity = smoothOpen * (0.45 + 0.25 * Math.sin(elapsed * 8));
     genGlowRing.scale.setScalar(0.95 + smoothOpen * 0.12);
+
+    // 3D Underwater Reservoir Currents & Rising Bubbles (always alive, accelerates into intake when gate opens!)
+    lightShaftMat.opacity = 0.11 + 0.035 * Math.sin(elapsed * 1.3);
+    for (let s = 0; s < lightShafts.length; s++) {
+      lightShafts[s].rotation.z = -0.22 + Math.sin(elapsed * 0.7 + s * 1.4) * 0.04;
+    }
+
+    // Animate 3 Aquatic Creatures swimming naturally inside the 3D dam reservoir
+    const swimBoost = 1 + smoothOpen * 0.35;
+    creaturePhase += clampedDt * swimBoost;
+
+    // 1) Ikan Koi Oranye — graceful elliptical loop in upper-mid water
+    const t1 = creaturePhase * 0.42;
+    const koiX = -23.8 + Math.cos(t1) * 7.2;
+    const koiY = 5.3 + Math.sin(t1 * 2) * 0.42;
+    const koiZ = 4.9 + Math.sin(t1) * 2.15;
+    const koiVx = -Math.sin(t1) * 7.2;
+    const koiVy = Math.cos(t1 * 2) * 0.84;
+    const koiVz = Math.cos(t1) * 2.15;
+    koiFish.position.set(koiX, koiY, koiZ);
+    koiFish.rotation.set(0, Math.atan2(-koiVz, koiVx), Math.atan2(koiVy, Math.hypot(koiVx, koiVz)) * 0.55);
+    koiTailPivot.rotation.y = Math.sin(creaturePhase * 7.5) * 0.42;
+
+    // 2) Kura-Kura Air Tawar — serene mid-depth glide with paddling flippers
+    const t2 = creaturePhase * 0.24 + 1.4;
+    const turX = -32.2 + Math.cos(t2) * 8.0;
+    const turY = 3.55 + Math.sin(t2 * 1.5) * 0.5;
+    const turZ = 5.45 + Math.sin(t2) * 1.85;
+    const turVx = -Math.sin(t2) * 8.0;
+    const turVy = Math.cos(t2 * 1.5) * 0.75;
+    const turVz = Math.cos(t2) * 1.85;
+    waterTurtle.position.set(turX, turY, turZ);
+    waterTurtle.rotation.set(0, Math.atan2(-turVz, turVx), Math.atan2(turVy, Math.hypot(turVx, turVz)) * 0.45);
+    const paddle = Math.sin(creaturePhase * 3.8);
+    turtleFlipFL.rotation.y = paddle * 0.45;
+    turtleFlipFL.rotation.x = paddle * 0.28;
+    turtleFlipFR.rotation.y = -paddle * 0.45;
+    turtleFlipFR.rotation.x = -paddle * 0.28;
+    turtleFlipBL.rotation.y = -paddle * 0.3;
+    turtleFlipBR.rotation.y = paddle * 0.3;
+
+    // 3) Ikan Tropis Kuning-Merah — playful figure-8 near the rocky reservoir bed
+    const t3 = creaturePhase * 0.36 + 2.6;
+    const trpX = -22.8 + Math.sin(t3) * 6.5;
+    const trpY = 2.05 + Math.cos(t3 * 2) * 0.38;
+    const trpZ = 4.65 + Math.sin(t3 * 2) * 2.15;
+    const trpVx = Math.cos(t3) * 6.5;
+    const trpVy = -Math.sin(t3 * 2) * 0.76;
+    const trpVz = Math.cos(t3 * 2) * 4.3;
+    tropicalFish.position.set(trpX, trpY, trpZ);
+    tropicalFish.rotation.set(0, Math.atan2(-trpVz, trpVx), Math.atan2(trpVy, Math.hypot(trpVx, trpVz)) * 0.55);
+    tropTailPivot.rotation.y = Math.sin(creaturePhase * 8.8 + 1.2) * 0.46;
+
+    underwaterFlowPhase += (0.045 + smoothOpen * 0.24) * clampedDt;
+    for (let i = 0; i < underwaterParticleCount; i++) {
+      if (i < 28) {
+        // Horizontal 3D underwater flow streams curving toward the submerged penstock intake
+        const t = (underwaterFlowPhase + i / 28) % 1;
+        const ux = THREE.MathUtils.lerp(-44.0, -12.6, t);
+        const baseY = 1.25 + ((i * 1.93) % 5.6);
+        const baseZ = ((i % 7) - 3) * 2.25;
+        // As water nears the dam wall (t > 0.65), gently converge toward the submerged intake at y=5.15, z=1.3
+        const pull = smoothOpen * Math.pow(Math.max(0, (t - 0.55) / 0.45), 1.6);
+        const uy = THREE.MathUtils.lerp(baseY, 5.15, pull * 0.85) + Math.sin(elapsed * 1.6 + i) * 0.18;
+        const uz = THREE.MathUtils.lerp(baseZ, 1.3, pull * 0.8) + Math.cos(elapsed * 1.2 + i) * 0.15;
+        _dummy.position.set(ux, uy, uz);
+        _dummy.rotation.set(0, 0, 0);
+        // Stretch horizontally into sleek underwater current streaks as gate opens
+        const streakX = 1.1 + smoothOpen * 2.2;
+        _dummy.scale.set(streakX, 0.55, 0.55);
+      } else {
+        // Gently rising 3D underwater bubbles throughout the deep water column
+        const bIdx = i - 28;
+        const bt = (elapsed * 0.11 + bIdx / 14) % 1;
+        const bx = -14.5 - ((bIdx * 5.7) % 29.0);
+        const by = THREE.MathUtils.lerp(0.8, 7.2, bt);
+        const bz = -6.2 + ((bIdx * 2.9) % 13.8) + Math.sin(elapsed * 2.2 + bIdx) * 0.22;
+        const bs = (0.55 + Math.sin(bt * Math.PI) * 0.65) * (0.85 + (bIdx % 3) * 0.25);
+        _dummy.position.set(bx, by, bz);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.setScalar(bs);
+      }
+      _dummy.updateMatrix();
+      underwaterParticles.setMatrixAt(i, _dummy.matrix);
+    }
+    underwaterParticles.instanceMatrix.needsUpdate = true;
 
     // Water Beads inside Penstock & Spillway
     waterPhase += (0.35 + smoothOpen * 1.85) * clampedDt;

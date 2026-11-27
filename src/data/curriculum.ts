@@ -67,9 +67,9 @@ export interface VoiceoverSegment {
 }
 
 export const PLTA_CAMERAS: Record<PltaFocusId, CameraPreset> = {
-  overview: { position: [24, 17, 26], target: [2, 2.5, 0] },
-  dam: { position: [-18, 12, 16], target: [-10, 4.5, 0] },
-  turbine: { position: [-3.5, 5.2, 11.5], target: [-6.5, 2.1, 1.5] },
+  overview: { position: [26, 18.5, 28], target: [1.5, 2.8, 0] },
+  dam: { position: [-29, 20.5, 37], target: [-13.5, 4.2, 0] },
+  turbine: { position: [-3.2, 5.8, 12.8], target: [-6.4, 2.2, 1.4] },
   sutet: { position: [7, 13.5, 17], target: [5, 7, -1] },
   village: { position: [24, 9.5, 15], target: [16.5, 2.2, 0.5] },
 };
@@ -153,6 +153,45 @@ export const VOICEOVER_AUDIO = {
   s08: '/assets/aistudio/08_be727aee.wav',
   s09: '/assets/aistudio/09_2cfb192a.wav',
 } as const;
+
+export const INTERACTIVE_VOICEOVER_AUDIO: {
+  // 10-18 (optional slots ready for upcoming uploads)
+  panelPlta?: string;
+  panelSmartHome?: string;
+  panelQuiz?: string;
+  pltaOverview?: string;
+  pltaDam?: string;
+  pltaTurbine?: string;
+  pltaSutet?: string;
+  pltaVillage?: string;
+  damClosed?: string;
+  // 19-30 (uploaded & active)
+  damFullOpen: string;
+  smartHomeAllRooms: string;
+  xrayKulkas: string;
+  xrayBlender: string;
+  xrayKipas: string;
+  xraySpeaker: string;
+  xrayOff: string;
+  boyPickUp: string;
+  boyTurnOn: string;
+  boyTurnOff: string;
+  quizCorrect: string;
+  quizWrong: string;
+} = {
+  damFullOpen: '/assets/aistudio/19_1d58a9ff.wav',
+  smartHomeAllRooms: '/assets/aistudio/20_11f1de18.wav',
+  xrayKulkas: '/assets/aistudio/21_ad101ef4.wav',
+  xrayBlender: '/assets/aistudio/22_3ac0681d.wav',
+  xrayKipas: '/assets/aistudio/23_fb66e55d.wav',
+  xraySpeaker: '/assets/aistudio/24_8f6a88fc.wav',
+  xrayOff: '/assets/aistudio/25_3e4c2cf7.wav',
+  boyPickUp: '/assets/aistudio/26_fe431dfe.wav',
+  boyTurnOn: '/assets/aistudio/27_362c6672.wav',
+  boyTurnOff: '/assets/aistudio/28_d504dbe8.wav',
+  quizCorrect: '/assets/aistudio/29_85f5bbc4.wav',
+  quizWrong: '/assets/aistudio/30_e6f1681b.wav',
+};
 
 /**
  * Full 9-step synchronized guided tour across Scene 1 (PLTA 3D) -> Scene 2 (Rumah Pintar 3D)
